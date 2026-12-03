@@ -803,6 +803,10 @@ html.lite-mode .journal-program .program-section-heading h2{font-size:16px;line-
 html.lite-mode .journal-program .program-form{gap:7px}
 html.lite-mode .journal-program .program-list{max-height:390px}
 .topbar-tools{display:flex;align-items:center;gap:15px}
+.data-transfer-button{min-height:34px;padding:0 12px;border:1px solid #ffffff80;border-radius:10px;background:#ffffff26;color:#fff;font-size:12px;font-weight:750;cursor:pointer;backdrop-filter:blur(6px);white-space:nowrap}
+.data-transfer-button:hover{background:#ffffff42}
+html.lite-mode .data-transfer-button{min-height:31px;padding:0 9px;border-radius:9px;font-size:10px}
+@media(max-width:720px){.topbar-tools{gap:6px}.data-transfer-button{min-height:30px;padding:0 8px;font-size:10px}}
 @media(max-width:720px){
   html.lite-mode .app-shell{max-width:none;padding:0 12px calc(14px + env(safe-area-inset-bottom));background:transparent}
   html.lite-mode .cover-banner{width:100vw;max-width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);border-radius:0 0 17px 17px}
