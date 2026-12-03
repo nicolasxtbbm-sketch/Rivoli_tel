@@ -212,6 +212,99 @@
   });
   window.addEventListener('enavant:local-save', () => { localStorage.setItem(DIRTY_KEY, '1'); if (loaded) queueSave(); });
   window.addEventListener('online', () => { if (loaded && localStorage.getItem(DIRTY_KEY) === '1') queueSave(); });
+
+  const revolutButton = document.createElement('button');
+  revolutButton.type = 'button';
+  revolutButton.className = 'secondary-button';
+  revolutButton.textContent = 'Synchroniser Revolut';
+  const revolutDetails = document.createElement('details');
+  const revolutSummary = document.createElement('summary');
+  revolutSummary.textContent = 'Opérations Revolut';
+  const revolutList = document.createElement('ul');
+  const revolutStatus = document.createElement('p');
+  revolutStatus.setAttribute('role', 'status');
+  revolutDetails.append(revolutSummary, revolutStatus, revolutList);
+  const accounting = $('#accounting-heading').closest('section');
+  accounting.append(revolutButton, revolutDetails);
+
+  const dataRepoApi = API.replace('/contents/data.json', '');
+  async function readRevolutFeed() {
+    const response = await fetch(dataRepoApi + '/contents/revolut-feed.json', {
+      headers: authHeaders(), cache: 'no-store'
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error('Lecture du pointage Revolut impossible.');
+    const {sha, content} = await response.json();
+    const feed = JSON.parse(decode(content));
+    if (feed.format !== 'rivoli-revolut-v1' || !Array.isArray(feed.movements)) {
+      throw new Error('Pointage Revolut invalide.');
+    }
+    return {sha, feed};
+  }
+  function showRevolutFeed(feed) {
+    const euros = new Intl.NumberFormat('fr-FR', {style: 'currency', currency: 'EUR'});
+    revolutSummary.textContent = feed.balance
+      ? 'Revolut au ' + feed.balance.date + ' · ' + euros.format(feed.balance.cents / 100)
+      : 'Opérations Revolut';
+    revolutList.replaceChildren(...feed.movements.map(line => {
+      const row = document.createElement('li');
+      row.textContent = line.date + ' · ' + euros.format(line.cents / 100) + ' · ' + line.reason +
+        (line.status === 'PDNG' ? ' · En attente' : '');
+      return row;
+    }));
+  }
+  revolutDetails.addEventListener('toggle', async () => {
+    if (!revolutDetails.open || revolutButton.disabled) return;
+    try {
+      const result = await readRevolutFeed();
+      if (result) showRevolutFeed(result.feed);
+      revolutStatus.textContent = result ? '' : 'Lance une synchronisation pour charger les opérations.';
+    } catch (error) {
+      revolutStatus.textContent = error.message;
+    }
+  });
+  revolutButton.addEventListener('click', async () => {
+    revolutButton.disabled = true;
+    revolutDetails.open = true;
+    revolutStatus.textContent = 'Synchronisation Revolut en cours…';
+    try {
+      const before = await readRevolutFeed();
+      const response = await fetch(dataRepoApi + '/actions/workflows/revolut.yml/dispatches', {
+        method: 'POST',
+        headers: {...authHeaders(), 'Content-Type': 'application/json'},
+        body: JSON.stringify({ref: 'main'})
+      });
+      if ([401, 403, 404].includes(response.status)) {
+        throw new Error('Vérifie que le jeton GitHub a accès à Actions en écriture sur rivoli-data.');
+      }
+      if (!response.ok) throw new Error('GitHub a refusé la synchronisation.');
+      const run = response.status === 200 ? await response.json() : null;
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        const latest = await readRevolutFeed();
+        if (latest && latest.sha !== before?.sha) {
+          showRevolutFeed(latest.feed);
+          revolutStatus.textContent = 'Pointage Revolut actualisé.';
+          return;
+        }
+        if (run?.workflow_run_id) {
+          const check = await fetch(dataRepoApi + '/actions/runs/' + run.workflow_run_id, {headers: authHeaders()});
+          if (check.ok) {
+            const status = await check.json();
+            if (status.status === 'completed' && status.conclusion !== 'success') {
+              throw new Error('La synchronisation a échoué dans GitHub Actions.');
+            }
+          }
+        }
+      }
+      revolutStatus.textContent = 'Pointage en attente. Consulte GitHub Actions pour suivre la synchronisation.';
+    } catch (error) {
+      revolutStatus.textContent = error.message;
+    } finally {
+      revolutButton.disabled = false;
+    }
+  });
+
   main.inert = true;
   load();
 })();
