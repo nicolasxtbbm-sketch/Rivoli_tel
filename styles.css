@@ -938,3 +938,24 @@ html.lite-mode #widget-money .lite-money-actions{display:grid!important;grid-tem
 @media(max-width:720px){.chart-lower-row>.rolodex-card .rolodex-list{flex:1 1 auto;max-height:none;min-height:0;overflow-y:auto}}
 #contact-open-conversation{white-space:nowrap}
 @media(max-width:430px){#contact-interaction-dialog .modal-actions{gap:5px}#contact-interaction-dialog .modal-actions button{padding:8px 9px;font-size:10px}}
+
+/* Rivoli Lite: stack widgets on narrow screens, ignoring saved desktop geometry. */
+@media(max-width:800px){
+  html.lite-mode .app-shell{width:100%;max-width:none;min-height:0;margin:0;padding:0 12px calc(14px + env(safe-area-inset-bottom));border:0;border-radius:0;box-shadow:none;overflow:visible;background:transparent}
+  html.lite-mode main,html.lite-mode main.custom-layout,html.lite-mode main.lite-mobile-stack{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:12px!important;grid-template-columns:none!important;grid-template-rows:none!important;grid-auto-rows:auto!important;column-gap:0!important;row-gap:12px!important;flex:none!important}
+  html.lite-mode main .layout-widget,html.lite-mode main.lite-mobile-stack .layout-widget{position:relative!important;grid-column:auto!important;grid-row:auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;overflow:visible!important;flex:0 0 auto!important}
+  html.lite-mode #widget-chart,html.lite-mode main.custom-layout #widget-chart{order:1;width:100%!important;height:286px!important;min-height:286px!important;max-height:286px!important;flex:0 0 286px!important;overflow:hidden!important}
+  html.lite-mode #widget-program{order:2;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;flex:0 0 auto!important;overflow:visible!important}
+  html.lite-mode #widget-note{order:3;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;flex:0 0 auto!important}
+  html.lite-mode #widget-money{order:4;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;flex:0 0 auto!important;overflow:visible!important}
+  html.lite-mode #widget-chart .week-chart{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:0!important;width:100%!important;height:190px!important;min-height:190px!important;max-height:190px!important;flex:0 0 190px!important;padding:0!important;overflow:hidden!important;--chart-plot-top:12px;--chart-plot-height:154px}
+  html.lite-mode #widget-chart .bar-column{display:block!important;width:auto!important;max-width:none!important;min-width:0!important;height:100%!important}
+  html.lite-mode #widget-chart .bar-track{top:var(--chart-plot-top)!important;height:var(--chart-plot-height)!important}
+  html.lite-mode #widget-chart .chart-lines{display:block!important;left:0!important;top:var(--chart-plot-top)!important;width:100%!important;height:var(--chart-plot-height)!important}
+  html.lite-mode #widget-chart .bar-label{font-size:9px!important;white-space:nowrap!important;overflow:visible!important}
+  html.lite-mode #widget-program .program-list{max-height:none!important;overflow:visible!important}
+  html.lite-mode #widget-program .empty-state{margin:8px 0 0}
+  html.lite-mode #widget-money .lite-money-actions{grid-template-columns:1fr 1fr!important}
+  html.lite-mode #widget-note .lite-note-form textarea{min-height:76px!important;max-height:30vh}
+  html.lite-mode .layout-toggle{display:none!important}
+}
