@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Rivoli · Retour bancaire</title>
+<style>body{font:1rem/1.6 system-ui,sans-serif;max-width:36rem;margin:10vh auto;padding:0 1.25rem}button{font:inherit;padding:.5rem 1rem}</style>
+<main>
+<h1>Retour bancaire Rivoli</h1>
+<p id="status" role="status">Aucune autorisation à traiter.</p>
+<button id="copy" type="button" hidden>Copier le retour pour Rivoli local</button>
+</main>
+<script>
+  const returnUrl = new URL(location.href);
+  history.replaceState(null, '', returnUrl.pathname);
+  const status = document.getElementById('status');
+  const copy = document.getElementById('copy');
+  if (returnUrl.searchParams.has('code') && returnUrl.searchParams.has('state')) {
+    status.textContent = 'Autorisation reçue. Copiez le retour pour terminer la connexion dans Rivoli local.';
+    copy.hidden = false;
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(returnUrl.href);
+        status.textContent = 'Retour copié. Il contient un code temporaire à utiliser sur votre Mac.';
+      } catch {
+        status.textContent = 'Le navigateur n’a pas autorisé la copie. Réessayez depuis Chrome ou Safari.';
+      }
+    });
+  } else if (returnUrl.searchParams.has('error')) {
+    status.textContent = 'L’autorisation bancaire n’a pas abouti. Relancez la connexion depuis Rivoli.';
+  }
+</script>
+</html>
