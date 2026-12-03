@@ -242,7 +242,7 @@ html,body{min-height:100%;overflow-x:hidden}body{background-color:#f4f5f8;backgr
 .contact-tile.contact-due{outline:2px solid #e7a13b;outline-offset:2px}
 .contact-popover{display:none;position:absolute;left:50%;top:calc(100% + 9px);transform:translateX(-50%);width:min(260px,calc(100vw - 48px));padding:13px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 12px 32px rgba(25,34,60,.18);z-index:20;color:var(--ink);white-space:normal}
 .contact-popover::before{content:"";position:absolute;left:0;right:0;top:-12px;height:12px}
-.contact-wrap:hover .contact-popover,.contact-wrap.keyboard-focus .contact-popover{display:block}
+.contact-wrap.popover-open .contact-popover,.contact-wrap.keyboard-focus .contact-popover{display:block}
 .contact-popover strong{font-size:12px}
 .contact-popover p{margin:7px 0;font-size:11px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .contact-popover small{font-size:9px;line-height:1.5;color:var(--muted)}
@@ -924,7 +924,7 @@ html.lite-mode main.custom-layout .layout-widget{position:relative!important;wid
 #wake-history-dialog>.secondary-button{margin-top:12px}
 .journal-note-form textarea{max-height:none!important;min-height:35px;overflow-y:hidden;resize:none}
 .contact-popover{display:none}
-.contact-wrap:hover .contact-popover,.contact-wrap.keyboard-focus .contact-popover{display:block}
+.contact-wrap.popover-open .contact-popover,.contact-wrap.keyboard-focus .contact-popover{display:block}
 .lite-money-actions{display:none!important}
 html.lite-mode #widget-money .lite-money-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:9px}
 @media(max-width:720px){.wake-history-row{grid-template-columns:1fr;gap:7px}.wake-history-row>.secondary-button{justify-self:end}.wake-history-date-fields{grid-template-columns:1.2fr .8fr}}
