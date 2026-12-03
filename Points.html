@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#315bd6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="Rivoli — suivi du quotidien, de l’agenda et des objectifs.">
   <link id="app-manifest" rel="manifest" href="manifest.webmanifest">
   <script>if(new URLSearchParams(location.search).get('lite')==='1'){document.documentElement.classList.add('lite-mode');document.title='Rivoli · Lite';document.getElementById('app-manifest')?.setAttribute('href','manifest-lite.webmanifest');}</script>
   <link rel="icon" href="en-avant-logo.png" type="image/png">
+  <link rel="apple-touch-icon" href="en-avant-logo.png">
   <link rel="stylesheet" href="styles.css">
   <title>Rivoli</title>
 </head>
@@ -19,7 +21,7 @@
       <h1 class="cover-motto">DON'T PANIC</h1>
       <header class="topbar">
         <a class="brand" href="#top" aria-label="Rivoli, accueil"><img src="en-avant-logo.png" alt="" class="brand-logo"><span>Rivoli</span></a>
-        <div class="topbar-actions"><span class="today-points"><span>Relevé de situation</span><strong id="today-score">0</strong><small>pts</small></span><div class="topbar-tools"><a id="version-link" class="version-link" href="./Points.html?lite=1">Lite</a><button id="drive-import-button" class="data-transfer-button" type="button" aria-label="Importer depuis Google Drive" title="Charger le JSON maître depuis Google Drive">Import <span aria-hidden="true">↓</span></button><button id="drive-export-button" class="data-transfer-button" type="button" aria-label="Exporter vers Google Drive" title="Archiver puis remplacer le JSON maître dans Google Drive">Export <span aria-hidden="true">↑</span></button><button id="layout-toggle" class="icon-button layout-toggle" type="button" aria-label="Ajuster la disposition des widgets" title="Ajuster la disposition des widgets">⠿</button><button id="layout-reset" class="icon-button layout-reset hidden" type="button" aria-label="Réinitialiser la disposition" title="Réinitialiser la disposition">↺</button><button id="backup-button" class="icon-button hidden" aria-label="Sauvegarder ou restaurer" title="Sauvegarder ou restaurer">↗</button></div></div>
+        <div class="topbar-actions"><span class="today-points"><span>Relevé de situation</span><strong id="today-score">0</strong><small>pts</small></span><div class="topbar-tools"><span id="github-save-status" class="data-save-status" role="status">Connexion GitHub…</span><a id="version-link" class="version-link" href="./Points.html?lite=1">Lite</a><button id="drive-import-button" class="data-transfer-button" type="button" aria-label="Réglages GitHub" title="Données GitHub">Données GitHub</button><button id="drive-export-button" class="data-transfer-button" type="button" aria-label="Recharger depuis GitHub" title="Recharger depuis GitHub">↻</button><button id="layout-toggle" class="icon-button layout-toggle" type="button" aria-label="Ajuster la disposition des widgets" title="Ajuster la disposition des widgets">⠿</button><button id="layout-reset" class="icon-button layout-reset hidden" type="button" aria-label="Réinitialiser la disposition" title="Réinitialiser la disposition">↺</button><button id="backup-button" class="icon-button hidden" aria-label="Sauvegarder ou restaurer" title="Sauvegarder ou restaurer">↗</button></div></div>
       </header>
     </section>
     <main id="top">
@@ -102,9 +104,8 @@
   <dialog id="journal-goal-history-dialog" class="modal"><form method="dialog"><button class="modal-close" aria-label="Fermer">×</button></form><p class="eyebrow">OBJECTIFS · HISTORIQUE</p><h2>Objectifs réalisés</h2><p class="modal-copy">Chaque objectif atteint rapporte 3,5 points sur la semaine. Les cinq objectifs complétés ajoutent un bonus de 17,5 points.</p><div id="journal-goal-history" class="journal-goal-history"></div></dialog>
   <dialog id="routine-state-dialog" class="modal"><form method="dialog"><button class="modal-close" aria-label="Fermer">×</button></form><p class="eyebrow">SUIVI DE ROUTINE</p><h2 id="state-date-title">Choisir un état</h2><div id="routine-state-options" class="routine-state-options"></div><button id="cancel-state-choice" class="secondary-button" type="button">Annuler</button></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <dialog id="drive-dialog" class="modal"><form method="dialog"><button class="modal-close" aria-label="Fermer">×</button></form><p class="eyebrow">JSON MAÎTRE · GOOGLE DRIVE</p><h2>Importer ou exporter</h2><p id="drive-status" class="modal-copy" aria-live="polite">Au premier usage, Export crée le JSON maître. Ensuite, commence chaque session par Import et termine-la par Export. Rivoli crée le dossier et garde une archive avant chaque remplacement.</p><label class="edit-label">Identifiant OAuth Google<input id="drive-client-id" type="text" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com"></label><p class="modal-footnote">Colle ici le client ID Web de Google Cloud, jamais son secret. L’autorisation concerne les fichiers créés par Rivoli. Si un JSON existe déjà, il faut d’abord l’importer sur cet appareil avant de pouvoir l’écraser.</p><div class="modal-actions"><button id="drive-import-dialog-button" class="secondary-button" type="button">Import ↓</button><button id="drive-export-dialog-button" class="primary-button" type="button">Export ↑</button></div></dialog>
+  <dialog id="github-dialog" class="modal"><form method="dialog"><button class="modal-close" aria-label="Fermer">×</button></form><p class="eyebrow">DONNÉES PRIVÉES · GITHUB</p><h2>Connecter mes données</h2><p id="github-status" class="modal-copy" aria-live="polite">Colle un jeton GitHub limité au dépôt privé rivoli-data, permission Contents : lecture et écriture.</p><label class="edit-label">Jeton GitHub<input id="github-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label><div class="modal-actions"><button id="github-connect" class="primary-button" type="button">Charger mes données</button><button id="github-forget" class="secondary-button" type="button">Oublier le jeton</button></div><p class="modal-footnote">Le jeton reste sur cet appareil. Chaque modification enregistrée crée un commit dans ton dépôt privé.</p></dialog>
   <script src="app.js"></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="drive-client.js"></script>
+  <script src="github-data.js"></script>
 </body>
 </html>

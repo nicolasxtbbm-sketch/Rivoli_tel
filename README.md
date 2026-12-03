@@ -4,27 +4,17 @@ Rivoli est une application web personnelle de suivi des tâches, routines, argen
 
 ## Déploiement
 
-GitHub Pages sert l’application depuis la racine de `main`. Sur iPhone, ouvre l’adresse Pages dans Safari puis choisis **Partager → Sur l’écran d’accueil**. Sur Mac, ouvre la même adresse dans Chrome ou Safari.
+GitHub Pages sert l’application depuis la racine de `main`. Sur iPhone, ouvre l’adresse Pages dans ton navigateur puis choisis **Partager → Sur l’écran d’accueil**. Sur Mac, ouvre la même adresse dans Chrome ou Safari.
 
 Évite `file:///…/Points.html` pour le travail quotidien : le fichier local, GitHub Pages et un serveur local ont des stockages de navigateur séparés.
 
-## Données et Google Drive
+## Données privées GitHub
 
-Chaque navigateur conserve une copie de travail locale. La version complète et Lite partagent cette copie sur le même domaine. Pour déplacer les données entre appareils, utilise **Import ↓** au début d’une session et **Export ↑** à la fin.
+Le code est public dans `Rivoli_tel`. Le JSON personnel est dans le dépôt privé `nicolasxtbbm-sketch/rivoli-data`, fichier `data.json`. Aucun JSON ni jeton ne doit être ajouté à ce dépôt public.
 
-Au premier Export, Rivoli crée dans Mon Drive le dossier `Rivoli - sauvegardes` et le fichier maître `rivoli-master.json`. Avant chaque remplacement, il crée une archive datée. Si le fichier maître existe, l’app exige d’abord un Import réussi sur cet appareil et bloque l’Export si une copie plus récente a été détectée. Import remplace les données locales, mais conserve une copie de sécurité du navigateur.
+À la première ouverture sur chaque appareil, colle dans Rivoli un jeton GitHub limité au seul dépôt privé, permission Contents en lecture et écriture. Rivoli charge le JSON au démarrage puis enregistre les modifications par commits. Le jeton reste dans le stockage local du navigateur ; le bouton « Oublier le jeton » l'efface.
 
-La connexion utilise le client OAuth Web Google et l’autorisation Drive `drive.file`, limitée aux fichiers créés par Rivoli. Le navigateur peut demander une autorisation Google. Le client ID public est mémorisé séparément dans chaque navigateur. Ne publie jamais un client secret dans le dépôt.
-
-### Configuration OAuth (une fois)
-
-1. Dans [Google Cloud Console](https://console.cloud.google.com/), sélectionne ou crée un projet, puis active **Google Drive API**.
-2. Dans **Google Auth Platform → Branding**, configure l’écran de consentement. Dans **Audience**, choisis **External** et ajoute `nicolas.xt.bbm@gmail.com` comme utilisateur de test si l’application est en mode test.
-3. Dans **Clients**, crée un client OAuth de type **Web application**.
-4. Ajoute comme origine JavaScript autorisée `https://nicolasxtbbm-sketch.github.io`. Pour tester un serveur local, ajoute aussi `http://localhost:8000`.
-5. Copie le **Client ID** (suffixe `.apps.googleusercontent.com`) dans le champ affiché par Rivoli au premier clic sur Import ou Export. N’utilise pas le secret client.
-
-Le dossier Drive est créé par l’application afin que l’accès restreint `drive.file` fonctionne sans donner à Rivoli accès à tout le Drive. Il n’est pas nécessaire de le créer ou de le partager manuellement.
+GitHub refuse l'enregistrement si le fichier a changé depuis le chargement. Dans ce cas, les modifications restent affichées localement pour pouvoir être recopiées après rechargement. Une sauvegarde JSON manuelle reste disponible dans le menu de sauvegarde.
 
 ## Développement local
 
@@ -34,4 +24,4 @@ Depuis ce dépôt, démarre un serveur HTTP statique :
 python3 -m http.server 8000
 ```
 
-Puis ouvre `http://localhost:8000/Points.html`. Ce domaine a son propre stockage. `file://` ne convient pas à la connexion OAuth Google.
+Puis ouvre `http://localhost:8000/Points.html`. Ce domaine a son propre stockage. Le dépôt privé GitHub reste la source des données lorsque tu testes localement.

@@ -963,3 +963,5 @@ html.lite-mode #widget-money .lite-money-actions{display:grid!important;grid-tem
   html.lite-mode #widget-note .lite-note-form textarea{min-height:76px!important;max-height:30vh}
   html.lite-mode .layout-toggle{display:none!important}
 }
+.data-save-status{font-size:12px;font-weight:700;color:#fff;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){.data-save-status{max-width:110px;font-size:10px}}
