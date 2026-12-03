@@ -1,6 +1,9 @@
 (() => {
   'use strict';
   const TOKEN_KEY = 'rivoli:github-data-token:v1';
+  const DIRTY_KEY = 'rivoli:github-data-dirty:v1';
+  const SHA_KEY = 'rivoli:github-data-sha:v1';
+  const PRELOAD_KEY = 'rivoli:pre-github-load:v1';
   const API = 'https://api.github.com/repos/nicolasxtbbm-sketch/rivoli-data/contents/data.json';
   const $ = selector => document.querySelector(selector);
   const dialog = $('#github-dialog');
@@ -12,6 +15,7 @@
   let pending = false;
   let timer = null;
   let baseline = null;
+  let backupStarted = false;
 
   const setStatus = message => {
     status.textContent = message;
@@ -51,13 +55,38 @@
     setStatus('Chargement depuis GitHub…');
     try {
       const file = await fetchData();
+      if (localStorage.getItem(DIRTY_KEY) === '1') {
+        const previousSha = localStorage.getItem(SHA_KEY);
+        if (previousSha !== file.sha) {
+          loaded = false;
+          main.inert = false;
+          setStatus('Conflit : des changements restent sur cet appareil et GitHub a aussi changé. Aucune copie n’a été écrasée.');
+          showSettings();
+          return;
+        }
+        sha = file.sha;
+        baseline = JSON.stringify(file.parsed);
+        loaded = true;
+        main.inert = false;
+        dialog.close();
+        setStatus('Reprise des changements locaux…');
+        await save();
+        if (!backupStarted) { backupStarted = true; window.EnAvantApp.startRemoteBackup(); }
+        return;
+      }
+      const current = localStorage.getItem('mes-points:data:v1');
+      if (current && current !== file.raw) {
+        try { localStorage.setItem(PRELOAD_KEY, current); } catch { /* The private GitHub copy remains intact. */ }
+      }
       window.EnAvantApp.replaceData(file.parsed, { sync: false });
       sha = file.sha;
       baseline = JSON.stringify(window.EnAvantApp.getData());
+      localStorage.setItem(SHA_KEY, sha);
       loaded = true;
       main.inert = false;
       setStatus('Données chargées · GitHub');
       dialog.close();
+      if (!backupStarted) { backupStarted = true; window.EnAvantApp.startRemoteBackup(); }
     } catch (error) {
       setStatus(navigator.onLine ? error.message : 'Hors ligne : données GitHub indisponibles.');
       showSettings();
@@ -67,7 +96,7 @@
     if (!loaded || !sha || saving) { pending = pending || saving; return; }
     const snapshot = window.EnAvantApp.getData();
     const serial = JSON.stringify(snapshot);
-    if (serial === baseline) return;
+    if (serial === baseline) { localStorage.removeItem(DIRTY_KEY); return; }
     saving = true;
     setStatus('Enregistrement…');
     try {
@@ -86,10 +115,17 @@
       const result = await response.json();
       if (!result.content?.sha) throw new Error('GitHub n’a pas confirmé le nouveau commit.');
       sha = result.content.sha;
+      localStorage.setItem(SHA_KEY, sha);
       baseline = serial;
-      setStatus('Enregistré · GitHub');
+      if (JSON.stringify(window.EnAvantApp.getData()) === serial) {
+        localStorage.removeItem(DIRTY_KEY);
+        setStatus('Enregistré · GitHub');
+      } else {
+        pending = true;
+      }
     } catch (error) {
       setStatus(navigator.onLine ? error.message : 'Hors ligne : modification conservée sur cet appareil.');
+      if (loaded) timer = setTimeout(save, 15000);
     } finally {
       saving = false;
       if (pending && loaded) { pending = false; queueSave(); }
@@ -120,7 +156,8 @@
     if (loaded && JSON.stringify(window.EnAvantApp.getData()) !== baseline && !confirm('Des changements locaux ne sont pas encore enregistrés. Les abandonner et recharger GitHub ?')) return;
     load();
   });
-  window.addEventListener('enavant:local-save', () => { if (loaded) queueSave(); });
+  window.addEventListener('enavant:local-save', () => { localStorage.setItem(DIRTY_KEY, '1'); if (loaded) queueSave(); });
+  window.addEventListener('online', () => { if (loaded && localStorage.getItem(DIRTY_KEY) === '1') queueSave(); });
   main.inert = true;
   load();
 })();
