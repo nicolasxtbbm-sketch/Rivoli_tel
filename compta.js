@@ -23,6 +23,17 @@ let payroll = [];
 let syncStatus = '';
 const colors = ['#205a47','#a76032','#b39b51','#5c7993','#875a7b','#4a8874','#a94e54','#51665e'];
 
+function renderSituation(data) {
+  const onDay = (items, dateField) => (items || []).filter(item => item[dateField] === today);
+  const total = onDay(data.routineCompletions,'date').reduce((n,x)=>n+Number(x.points||0),0)
+    + onDay(data.tasks,'completedAt').filter(x=>x.status==='done').reduce((n,x)=>n+Number(x.creditedPoints??x.points??0),0)
+    + onDay(data.contactInteractions,'date').reduce((n,x)=>n+Number(x.points||0),0)
+    + onDay(data.moneyEntries,'date').filter(x=>(x.type||'income')==='income').reduce((n,x)=>n+Number(x.points||0),0);
+  let bonus=0;
+  const d=new Date(today+'T12:00:00');
+  if(d.getDay()===0){const week=new Date(d);week.setDate(week.getDate()-6);const key=[week.getFullYear(),String(week.getMonth()+1).padStart(2,'0'),String(week.getDate()).padStart(2,'0')].join('-');const objectives=(data.tasks||[]).filter(t=>t.objectivePeriods?.some(p=>p.from<=key&&(!p.until||p.until>key))&&(!t.completedAt||t.completedAt>=key));if(objectives.length&&objectives.every(t=>t.completedAt>=key&&t.completedAt<=today))bonus=objectives.reduce((n,t)=>n+Number(t.creditedPoints??t.points??0),0);}
+  $('#today-score').textContent=(total+bonus).toLocaleString('fr-FR',{maximumFractionDigits:1});
+}
 function setStatus(message) {
   $('#status').textContent = message;
 }
@@ -249,14 +260,14 @@ function treasuryView() {
   ].filter(card => Number.isSafeInteger(card?.cents)).map(card =>
     '<article><small>' + escape(card.label) + '</small><strong>' + euros(card.cents) + '</strong><small>' +
     escape(dateLabel(card.date)) + (card.estimated ? ' · estimé par la banque' : card.available ? ' · disponible' : '') + '</small></article>').join('');
-  const expected = payroll.map(group => '<tr><td>' + escape(group.employer) + ' · ' + escape(group.month) +
+  const expected = payroll.map(group => ({date:group.date, html:'<tr><td>' + escape(group.employer) + ' · ' + escape(group.month) +
     '</td><td>' + escape(dateLabel(group.date)) + '</td><td>' + euros(group.cents) +
-    (group.overdue ? ' <small>à vérifier</small>' : '') + '</td></tr>');
-  const fixedDates = projectedFixed.map(plan => '<tr><td>' + escape(plan.label) + ' <small>fixe</small></td><td>' +
-    escape(dateLabel(plan.date)) + '</td><td>' + euros(plan.cents) + '</td></tr>');
-  const manual = plans.map(plan => '<tr><td><button type="button" class="link-button" data-plan="' +
+    (group.overdue ? ' <small>à vérifier</small>' : '') + '</td></tr>'}));
+  const fixedDates = projectedFixed.map(plan => ({date:plan.date, html:'<tr><td>' + escape(plan.label) + ' <small>fixe</small></td><td>' +
+    escape(dateLabel(plan.date)) + '</td><td>' + euros(plan.cents) + '</td></tr>'}));
+  const manual = plans.map(plan => ({date:plan.date, html:'<tr><td><button type="button" class="link-button" data-plan="' +
     escape(plan.id) + '">' + escape(plan.label) + '</button></td><td>' + escape(dateLabel(plan.date)) + '</td><td>' +
-    euros(plan.cents) + '</td></tr>');
+    euros(plan.cents) + '</td></tr>'}));
   const mixed = comparable.some(row => row.estimated);
   const stale = projected.length && base[0] < today && !mixed;
   $('#content').innerHTML = '<section class="panel">' + head('Soldes bancaires') + '<div class="cards">' + cards + '</div></section>' +
@@ -270,8 +281,8 @@ function treasuryView() {
     (stale ? '<p class="muted">Projection à partir du total consolidé contrôlé le ' + escape(dateLabel(base[0])) +
       '. Elle couvre les échéances affichées ci-dessous.</p>' : '') + '</section>' +
     '<section class="panel">' + head('Échéances', '<button type="button" data-plan="">Ajouter une échéance</button>') +
-    (expected.length || manual.length || fixedDates.length ? '<table class="table"><thead><tr><th>Origine</th><th>Date</th><th>Montant</th></tr></thead><tbody>' +
-      [...expected, ...manual, ...fixedDates].join('') + '</tbody></table>' : '<p class="muted">Aucune échéance renseignée.</p>') + '</section>';
+    (expected.length || manual.length || fixedDates.length ? '<div class="deadlines-scroll"><table class="table"><thead><tr><th>Origine</th><th>Date</th><th>Montant</th></tr></thead><tbody>' +
+      [...expected, ...manual, ...fixedDates].sort((a,b)=>a.date.localeCompare(b.date)).map(item=>item.html).join('') + '</tbody></table></div>' : '<p class="muted">Aucune échéance renseignée.</p>') + '</section>';
   drawChart(points);
 }
 function drawChart(points) {
@@ -445,8 +456,7 @@ function openRow(row) {
   const annotation = original || {};
   const historyOptions = (row.candidates || []).map(candidate =>
     option(candidate.id, dateLabel(candidate.date) + ' · ' + (candidate.note || candidate.reason), annotation.historyId)).join('');
-  const affordable = thunes.filter(entry => typeof entry.id === 'string' &&
-    (entry.type === 'expense') === (row.cents < 0) && Math.abs(Date.parse(entry.date) - Date.parse(row.date)) <= 7 * 86400000);
+  const affordable = thunes.filter(entry => typeof entry.id === 'string').sort((a,b) => b.date.localeCompare(a.date));
   const confirmedManually = row.confirmed?.manualId ? thunes.find(entry => entry.id === row.confirmed.manualId) : null;
   const priorMatch = row.confirmed ? '<p><strong>Rapprochement confirmé</strong><br>' +
     (confirmedManually ? escape(confirmedManually.reason) + ' · ' + euros(Math.round(confirmedManually.amount * 100)) + ' déclaré<br>' : '') +
@@ -610,6 +620,7 @@ async function start() {
       bankBaseline = base.value;
       book = edits?.value || book;
       thunes = data.value.moneyEntries || [];
+      renderSituation(data.value);
       feeds = bankFeeds;
       $('#sync').disabled = false;
     }
@@ -622,3 +633,4 @@ async function start() {
   }
 }
 start();
+

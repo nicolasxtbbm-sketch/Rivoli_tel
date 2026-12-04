@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f5f4ee">
   <title>Compta · Rivoli</title>
   <link rel="stylesheet" href="compta.css?v=1">
-  <script type="module" src="compta.js?v=2"></script>
+  <script type="module" src="compta.js?v=3"></script>
   <style>
     body { background:#f4f5f8 url("port-de-mer.jpg") center / cover fixed no-repeat; }
     .masthead.rivoli-accounting-banner { position:relative; isolation:isolate; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-end; max-width:none; height:170px; padding:12px 18px 8px; border:0; color:white; background:linear-gradient(180deg,rgba(18,22,30,.08),rgba(18,22,30,.76)),url("campagne-de-france.jpg") center 52% / cover; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
@@ -19,19 +19,22 @@
     .accounting-tabs a { color:white; white-space:nowrap; padding:.45rem .65rem; font-size:.9rem; }
     .accounting-tabs a[aria-current] { border-bottom:2px solid white; }
     .masthead nav .accounting-note { flex:none; color:white; background:#315bd6; border-radius:9px; padding:8px 12px; font-weight:700; font-size:.9rem; }
+    .accounting-situation { text-align:center; font-size:12px; font-weight:700; color:white; }
+    .sync-banks { margin-left:auto; }
+    .deadlines-scroll { max-height:440px; overflow-y:auto; }
+    .deadlines-scroll thead { position:sticky; top:0; background:#fffef9; }
+    .deadlines-scroll tr { height:40px; } .deadlines-scroll th, .deadlines-scroll td { padding-block:6px; }
     @media(max-width:720px) { .masthead.rivoli-accounting-banner { height:160px; padding-inline:10px; } .accounting-tabs a { font-size:10px; padding-inline:4px; } }
   </style>
 </head>
 <body>
   <header class="masthead rivoli-accounting-banner">
     <div class="accounting-brand"><a href="Points.html?lite=0"><img src="en-avant-logo.png" alt=""> <strong>Rivoli</strong></a><a href="Points.html?lite=1" class="accounting-lite" aria-label="Ouvrir Rivoli Lite" title="Ouvrir Rivoli Lite"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Armoiries_de_la_ville_de_Paris_%281949%29.svg/250px-Armoiries_de_la_ville_de_Paris_%281949%29.svg.png" alt=""></a></div>
+    <div class="accounting-situation">Relevé de situation <strong id="today-score">—</strong> pts</div>
     <nav aria-label="Rivoli"><span class="accounting-tabs"><a href="Points.html?lite=0">Aujourd’hui</a><a href="Points.html?page=projets">Projets</a><a href="Compta.html" aria-current="page">Compta</a><a href="Points.html?page=historique">Historique</a></span><a class="accounting-note" href="Points.html?lite=0&amp;capture=1">Note</a></nav>
   </header>
   <main>
-    <header class="intro">
-      <div><h1>Compta</h1><p id="context" hidden></p></div>
-      <button id="sync" class="primary" type="button" disabled>Synchroniser les banques</button>
-    </header>
+    <p id="context" hidden></p>
     <p id="status" role="status" aria-live="polite"></p>
     <div id="connect" hidden>
       <a href="Points.html">Ouvrir les réglages GitHub dans Rivoli</a>
@@ -45,6 +48,7 @@
         <button type="button" data-view="income">Entrées</button>
         <button type="button" data-view="operations">Opérations</button>
         <button type="button" data-view="review">À vérifier <span id="review-count"></span></button>
+        <button id="sync" class="primary sync-banks" type="button" disabled>Synchroniser les banques</button>
       </div>
       <div id="content"></div>
     </section>
