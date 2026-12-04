@@ -19,6 +19,7 @@
     .accounting-tabs a { color:white; white-space:nowrap; padding:.45rem .65rem; font-size:.9rem; }
     .accounting-tabs a[aria-current] { border-bottom:2px solid white; }
     .masthead nav .accounting-note { flex:none; color:white; background:#315bd6; border-radius:9px; padding:8px 12px; font-weight:700; font-size:.9rem; }
+    .accounting-layout { display:grid; place-items:center; width:38px; height:38px; border:1px solid #ffffff66; border-radius:11px; background:#ffffff2b; color:white; text-decoration:none; font-size:20px; }
     .accounting-situation { text-align:center; font-size:12px; font-weight:700; color:white; }
     .sync-banks { margin-left:auto; }
     .deadlines-scroll { max-height:440px; overflow-y:auto; }
@@ -31,7 +32,7 @@
   <header class="masthead rivoli-accounting-banner">
     <div class="accounting-brand"><a href="Points.html?lite=0"><img src="en-avant-logo.png" alt=""> <strong>Rivoli</strong></a><a href="Points.html?lite=1" class="accounting-lite" aria-label="Ouvrir Rivoli Lite" title="Ouvrir Rivoli Lite"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Armoiries_de_la_ville_de_Paris_%281949%29.svg/250px-Armoiries_de_la_ville_de_Paris_%281949%29.svg.png" alt=""></a></div>
     <div class="accounting-situation">Relevé de situation <strong id="today-score">—</strong> pts</div>
-    <nav aria-label="Rivoli"><span class="accounting-tabs"><a href="Points.html?lite=0">Aujourd’hui</a><a href="Points.html?page=projets">Projets</a><a href="Compta.html" aria-current="page">Compta</a><a href="Points.html?page=historique">Historique</a></span><a class="accounting-note" href="Points.html?lite=0&amp;capture=1">Note</a></nav>
+    <nav aria-label="Rivoli"><span class="accounting-tabs"><a href="Points.html?lite=0">Aujourd’hui</a><a href="Points.html?page=projets">Projets</a><a href="Compta.html" aria-current="page">Compta</a><a href="Points.html?page=historique">Historique</a></span><a class="accounting-note" href="Points.html?lite=0&amp;capture=1">Note</a><a class="accounting-layout" href="Points.html?lite=0&amp;layout=1" aria-label="Ajuster la disposition des widgets" title="Ajuster la disposition des widgets">⠿</a></nav>
   </header>
   <main>
     <p id="context" hidden></p>

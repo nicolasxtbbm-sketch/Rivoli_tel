@@ -194,3 +194,15 @@ html.lite-mode .today-widget-heading, html.lite-mode .today-objectives { display
 .rivoli-history #widget-journal .journal-notes { display:flex!important; flex:1; height:100%; max-height:none; min-height:0; border:0; padding:0; }
 .rivoli-history #widget-journal .journal-note-list { flex:1; min-height:0; max-height:none; overflow-y:auto; overscroll-behavior:contain; }
 @media(max-width:720px) { .rivoli-history main > #widget-chart { height:270px!important; min-height:270px; } .rivoli-history .objective-row > span { font-size:9px; } .rivoli-history .rivoli-workspace .objective-row { gap:5px; } }
+
+/* Historique : masquer les widgets latéraux et aligner la zone de tracé. */
+.rivoli-history #widget-agenda, .rivoli-history #widget-rolodex, .rivoli-history #widget-calendar { display:none!important; }
+.rivoli-history .layout-toggle, .rivoli-projects .layout-toggle { display:inline-grid!important; place-items:center; }
+.rivoli-history main > #widget-chart { display:flex!important; flex-direction:column!important; align-items:stretch; }
+.rivoli-history #widget-chart .battlefield-heading { order:0; }
+.rivoli-history #widget-chart .week-chart { order:1; width:100%; flex:1 1 auto!important; min-height:0!important; padding:0!important; --chart-plot-top:16px; --chart-plot-height:calc(100% - 36px); }
+.rivoli-history #widget-chart .chart-lines { left:0; width:100%; height:var(--chart-plot-height); }
+.rivoli-history #widget-chart .bar-label { bottom:0; }
+.rivoli-history #widget-chart .chart-subtitle { order:2; justify-content:center; margin:4px 0 0; min-height:22px; }
+.rivoli-history #widget-chart .chart-averages { margin:0; width:auto; order:0; justify-content:center; }
+.rivoli-history #widget-chart .chart-navigation { margin:0; }
