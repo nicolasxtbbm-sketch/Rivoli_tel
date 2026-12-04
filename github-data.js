@@ -92,6 +92,7 @@
         dialog.close();
         setStatus('Reprise des changements locaux…');
         await save();
+        window.dispatchEvent(new Event('rivoli:sync-ready'));
         if (!backupStarted) { backupStarted = true; window.EnAvantApp.startRemoteBackup(); }
         return;
       }
@@ -111,6 +112,7 @@
       main.inert = false;
       setStatus('Données chargées · GitHub');
       dialog.close();
+      window.dispatchEvent(new Event('rivoli:sync-ready'));
       if (!backupStarted) { backupStarted = true; window.EnAvantApp.startRemoteBackup(); }
     } catch (error) {
       setStatus(navigator.onLine ? error.message : 'Hors ligne : données GitHub indisponibles.');
@@ -212,6 +214,27 @@
   });
   window.addEventListener('enavant:local-save', () => { localStorage.setItem(DIRTY_KEY, '1'); if (loaded) queueSave(); });
   window.addEventListener('online', () => { if (loaded && localStorage.getItem(DIRTY_KEY) === '1') queueSave(); });
+
+  document.addEventListener('click', async event => {
+    const link = event.target.closest('a[href]');
+    if (!link || link.target || link.hasAttribute('download') || event.defaultPrevented ||
+        event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const url = new URL(link.href);
+    const leavesPage = url.pathname !== location.pathname || url.search !== location.search;
+    if (url.origin !== location.origin || !leavesPage || localStorage.getItem(DIRTY_KEY) !== '1') return;
+    event.preventDefault();
+    const deadline = Date.now() + 8000;
+    while (saving && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
+    if (loaded && !saving && localStorage.getItem(DIRTY_KEY) === '1') {
+      clearTimeout(timer);
+      await save();
+    }
+    if (localStorage.getItem(DIRTY_KEY) === '1') {
+      showSettings();
+      return;
+    }
+    location.assign(url.href);
+  });
 
   const revolutButton = document.createElement('button');
   revolutButton.type = 'button';

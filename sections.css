@@ -29,3 +29,54 @@ html:not(.rivoli-history) .bottom-dashboard-row { display: none !important; }
 .rivoli-history .bottom-dashboard-row { order: 0; }
 .rivoli-history .dashboard-grid { order: 1; }
 .rivoli-history footer { order: 2; }
+
+/* The same navigation leads to dedicated workspaces, including in Lite. */
+.rivoli-nav .rivoli-capture { margin-inline-start: auto; min-height: 2rem; }
+.rivoli-nav a, .rivoli-nav button { font-size: .9rem; }
+.rivoli-projects main, .rivoli-history main { display: flex !important; flex-direction: column; }
+.rivoli-projects main > :not(.rivoli-workspace) { display: none !important; }
+.rivoli-projects .layout-toggle, .rivoli-history .layout-toggle { display: none !important; }
+.rivoli-focus .cover-banner, .rivoli-focus .rivoli-nav { display: none !important; }
+.rivoli-workspace {
+  box-sizing: border-box;
+  width: 100%;
+  grid-column: 1 / -1;
+  background: #fffef9;
+  color: #1d2925;
+  border: 1px solid #e1e6de;
+  border-radius: .9rem;
+  padding: clamp(.85rem, 3vw, 1.65rem);
+  margin-block-end: 1rem;
+}
+.rivoli-history .rivoli-workspace { order: -1; }
+.rivoli-workspace h1 { font-size: clamp(1.6rem, 4vw, 2.45rem); line-height: 1.12; margin: .2rem 0; }
+.rivoli-workspace h2, .rivoli-dialog h3 { margin: .85rem 0 .45rem; }
+.rivoli-workspace a { color: #205a47; text-underline-offset: .15em; }
+.rivoli-page-heading, .rivoli-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .55rem;
+}
+.rivoli-page-heading { justify-content: space-between; }
+.rivoli-work-grid, .rivoli-focus-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.rivoli-work-grid > section { min-width: 0; }
+.rivoli-focus-summary > div { background: #edf3ee; padding: .8rem; border-radius: .6rem; }
+.rivoli-focus-summary small, .rivoli-focus-summary strong { display: block; }
+.rivoli-workspace .secondary-button, .rivoli-dialog .secondary-button { min-height: 2.25rem; padding: .35rem .65rem; }
+.rivoli-list { display: grid; gap: .55rem; padding: 0; list-style: none; }
+.rivoli-list li { padding: .65rem .8rem; border: 1px solid #e1e6de; border-radius: .6rem; min-width: 0; overflow-wrap: anywhere; }
+.rivoli-list .rivoli-actions { margin-top: .5rem; }
+.rivoli-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rivoli-muted { color: #52635b; }
+.rivoli-project-link { font-weight: 750; }
+.rivoli-workspace details { margin: .55rem 0; }
+.rivoli-dialog { max-height: 85dvh; overflow-y: auto; }
+.rivoli-dialog textarea, .rivoli-dialog select { width: 100%; }
+.rivoli-check { display: flex; align-items: baseline; gap: .5rem; margin-block: .4rem; }
+.rivoli-check input { flex: 0 0 auto; width: auto; }
+.rivoli-task-options { max-height: 12rem; overflow: auto; }
+html:not(.rivoli-history) .journal-goals { display: none !important; }
+@media (max-width: 680px) {
+  .rivoli-work-grid, .rivoli-focus-summary { grid-template-columns: 1fr; }
+  .rivoli-nav { gap: .3rem; padding: .45rem; }
+  .rivoli-nav .rivoli-capture { margin-inline-start: 0; }
+}
+.rivoli-today { width: min(94%, 72rem); margin-inline: auto; }
