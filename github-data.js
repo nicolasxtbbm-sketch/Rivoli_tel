@@ -216,7 +216,7 @@
   const revolutButton = document.createElement('button');
   revolutButton.type = 'button';
   revolutButton.className = 'secondary-button';
-  revolutButton.textContent = 'Synchroniser Revolut';
+  revolutButton.textContent = 'Synchroniser les banques';
   const revolutDetails = document.createElement('details');
   const revolutSummary = document.createElement('summary');
   revolutSummary.textContent = 'Opérations Revolut';
@@ -228,8 +228,8 @@
   accounting.append(revolutButton, revolutDetails);
 
   const dataRepoApi = API.replace('/contents/data.json', '');
-  async function readRevolutFeed() {
-    const response = await fetch(dataRepoApi + '/contents/revolut-feed.json', {
+  async function readRevolutFeed(bank = 'revolut') {
+    const response = await fetch(dataRepoApi + '/contents/' + bank + '-feed.json', {
       headers: authHeaders(), cache: 'no-store'
     });
     if (response.status === 404) return null;
@@ -241,14 +241,20 @@
     }
     return {sha, feed};
   }
-  function showRevolutFeed(feed) {
+  async function showRevolutFeed(feed) {
+    const postal = await readRevolutFeed('lbp');
     const euros = new Intl.NumberFormat('fr-FR', {style: 'currency', currency: 'EUR'});
     revolutSummary.textContent = feed.balance
       ? 'Revolut au ' + feed.balance.date + ' · ' + euros.format(feed.balance.cents / 100)
       : 'Opérations Revolut';
-    revolutList.replaceChildren(...feed.movements.map(line => {
+    if (postal?.feed.balance) revolutSummary.textContent += ' · La Banque Postale au ' +
+      postal.feed.balance.date + ' · ' + euros.format(postal.feed.balance.cents / 100);
+    const lines = [...feed.movements.map(line => ({...line, bank: 'Revolut'})),
+      ...(postal?.feed.movements || []).map(line => ({...line, bank: 'La Banque Postale'}))]
+      .sort((a, b) => b.date.localeCompare(a.date));
+    revolutList.replaceChildren(...lines.map(line => {
       const row = document.createElement('li');
-      row.textContent = line.date + ' · ' + euros.format(line.cents / 100) + ' · ' + line.reason +
+      row.textContent = line.bank + ' · ' + line.date + ' · ' + euros.format(line.cents / 100) + ' · ' + line.reason +
         (line.status === 'PDNG' ? ' · En attente' : '');
       return row;
     }));
@@ -257,7 +263,7 @@
     if (!revolutDetails.open || revolutButton.disabled) return;
     try {
       const result = await readRevolutFeed();
-      if (result) showRevolutFeed(result.feed);
+      if (result) await showRevolutFeed(result.feed);
       revolutStatus.textContent = result ? '' : 'Lance une synchronisation pour charger les opérations.';
     } catch (error) {
       revolutStatus.textContent = error.message;
@@ -266,7 +272,7 @@
   revolutButton.addEventListener('click', async () => {
     revolutButton.disabled = true;
     revolutDetails.open = true;
-    revolutStatus.textContent = 'Synchronisation Revolut en cours…';
+    revolutStatus.textContent = 'Synchronisation bancaire en cours…';
     try {
       const before = await readRevolutFeed();
       const response = await fetch(dataRepoApi + '/actions/workflows/revolut.yml/dispatches', {
@@ -283,8 +289,8 @@
         await new Promise(resolve => setTimeout(resolve, 3000));
         const latest = await readRevolutFeed();
         if (latest && latest.sha !== before?.sha) {
-          showRevolutFeed(latest.feed);
-          revolutStatus.textContent = 'Pointage Revolut actualisé.';
+          await showRevolutFeed(latest.feed);
+          revolutStatus.textContent = 'Pointage bancaire actualisé.';
           return;
         }
         if (run?.workflow_run_id) {
