@@ -9,6 +9,7 @@
   const projectsPage = page.get('page') === 'projets';
   const historyPage = page.get('page') === 'historique';
   const projectId = page.get('projet');
+  if (historyPage) { const main=document.querySelector('main'); main.insertBefore(document.querySelector('#widget-chart'), root); main.insertBefore(document.querySelector('#widget-journal'), root.nextSibling); }
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const id = () => crypto.randomUUID();
@@ -150,27 +151,22 @@
         return date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' +
           String(date.getDate()).padStart(2,'0');
       }).filter(value => value < week))].sort().reverse();
-    root.innerHTML = '<header class="rivoli-page-heading"><div><p class="eyebrow">Historique</p>' +
-      '<h1>Objectifs de la semaine</h1></div>' + button('Épingler une tâche', 'pick-objective') +
-      button('Nouvelle tâche objectif', 'new-objective') + '</header>' +
-      '<p>' + achieved + ' / ' + current.length + ' réalisées · ' + current.length +
-      ' / 5 places · Bonus ' + (current.length && achieved === current.length ? 'acquis ' : 'possible ') +
-      points(total) + '</p><p class="rivoli-muted">Chaque tâche rapporte ses points habituels. Si toutes sont réalisées cette semaine, Rivoli ajoute un bonus égal à leur total.</p>' +
-      list(current.map(task => '<li><button type="button" class="task-title-link" data-task-detail="' +
-        escape(task.id) + '">' + escape(task.title) + '</button> · ' +
-        points(task.status === 'done' ? task.creditedPoints ?? task.points : app.workspaceTaskPoints(task)) +
-        (task.status === 'done' ? ' · Réalisée' : '<div class="rivoli-actions">' +
-          button('Terminer', 'complete-task', task.id) + button('Retirer des objectifs', 'unpin-objective', task.id) +
-          button('Vers les Oubliettes', 'abandon-objective', task.id) + '</div>') + '</li>'),
-        available.length ? 'Épingle une tâche existante pour commencer.' : 'Crée une tâche objectif pour commencer.') +
-      '<h2>Bonus des semaines précédentes</h2>' + list(previous.map(value => '<li>Semaine du ' +
-        day(value) + ' · ' + points(app.workspaceObjectiveBonus(value)) + '</li>'), 'Aucun bonus passé.') +
-      (data.weeklyGoals.length ? '<details><summary>Anciens objectifs</summary>' + list(data.weeklyGoals.slice().reverse().map(goal =>
-        '<li>' + escape(goal.text) + ' · ' + day(goal.week) + (goal.done ? ' · Atteint' :
-        (data.tasks.some(task => task.legacyGoalId === goal.id) ? ' · Converti' :
-          ' ' + button('Convertir en tâche objectif', 'convert-objective', goal.id))) + '</li>'), '') + '</details>' : '') +
-      '<div class="rivoli-actions"><a href="Points.html?lite=0#widget-journal">Journal</a>' +
-      '<a href="Points.html?lite=0#widget-routines">Routines</a><a href="#widget-history">Historique détaillé</a></div>';
+    const previousTasks = data.tasks.filter(task => !current.includes(task) && (task.objectivePeriods?.length || task.legacyGoalId));
+    const taskLine = task => {
+      const legacy = data.weeklyGoals.find(goal => goal.id === task.legacyGoalId);
+      const dates = [...new Set([...(task.objectivePeriods || []).map(period => period.from), legacy?.week].filter(Boolean))].sort();
+      const dateText = dates.length ? 'Objectif depuis le ' + day(dates[0]) : '';
+      const status = task.status === 'done' ? 'Réalisée' : task.status === 'abandoned' ? 'Oubliettes' : 'En cours';
+      return '<li class="objective-row"><button type="button" class="task-title-link" data-task-detail="' + escape(task.id) + '">' + escape(task.title) + '</button><span>' + escape(dateText) + '</span><span>' + status + '</span><span>' + points(task.status === 'done' ? task.creditedPoints ?? task.points : app.workspaceTaskPoints(task)) + '</span>' +
+        (isOpen(task) ? '<details class="objective-menu"><summary aria-label="Actions">⋯</summary><div class="rivoli-actions">' + button('Terminer','complete-task',task.id) + (current.includes(task) ? button('Retirer des objectifs','unpin-objective',task.id) : '') + button('Vers les Oubliettes','abandon-objective',task.id) + '</div></details>' : '') + '</li>';
+    };
+    const unconverted = data.weeklyGoals.filter(goal => !data.tasks.some(task => task.legacyGoalId === goal.id));
+    root.innerHTML = '<header class="rivoli-page-heading"><h2>Objectifs de la semaine</h2><div class="rivoli-actions">' + button('Épingler une tâche','pick-objective') + button('Nouvelle tâche objectif','new-objective') + '</div></header>' +
+      '<p class="objective-summary">' + achieved + ' / ' + current.length + ' réalisées · ' + current.length + ' / 5 places · Bonus ' + (current.length && achieved === current.length ? 'acquis ' : 'possible ') + points(total) + '</p>' +
+      list(current.map(taskLine), 'Aucun objectif cette semaine.') +
+      (previousTasks.length ? '<details><summary>Objectifs antérieurs · ' + previousTasks.length + '</summary>' + list(previousTasks.map(taskLine), '') + '</details>' : '') +
+      (previous.length ? '<details><summary>Bonus des semaines précédentes</summary>' + list(previous.map(value => '<li>Semaine du ' + day(value) + ' · ' + points(app.workspaceObjectiveBonus(value)) + '</li>'), '') + '</details>' : '') +
+      (unconverted.length ? '<details><summary>Anciens objectifs non convertis · ' + unconverted.length + '</summary>' + list(unconverted.slice().reverse().map(goal => '<li class="objective-row"><span>' + escape(goal.text) + '</span><span>' + day(goal.week) + '</span><span>' + (goal.done ? 'Atteint' : 'Non converti') + '</span>' + (!goal.done ? button('Convertir en tâche objectif','convert-objective',goal.id) : '') + '</li>'), '') + '</details>' : '');
   }
 
   function renderProjects(data, week) {

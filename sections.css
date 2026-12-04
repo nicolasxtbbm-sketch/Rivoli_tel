@@ -174,3 +174,23 @@ html.lite-mode .today-widget-heading, html.lite-mode .today-objectives { display
   .cover-banner .rivoli-nav .rivoli-capture { padding-inline:7px; }
   .cover-banner .today-points, html.lite-mode .cover-banner .today-points { justify-self:center; }
 }
+
+/* Historique : graphe, objectifs compacts, puis journal indépendant. */
+.rivoli-history main > #widget-chart { display:flex!important; order:-3; width:100%; height:310px!important; min-height:310px; max-height:310px; margin:0 0 12px; }
+.rivoli-history main > #widget-chart .week-chart { grid-template-columns:repeat(28,minmax(0,1fr))!important; }
+.rivoli-history .rivoli-workspace { order:-2; padding:12px 16px; }
+.rivoli-history .rivoli-workspace h2 { font-size:17px; margin:0; }
+.rivoli-history .rivoli-workspace .objective-summary { margin:5px 0; font-size:12px; }
+.rivoli-history .rivoli-workspace .rivoli-list { gap:2px; margin:5px 0; }
+.rivoli-history .rivoli-workspace .objective-row { display:flex; flex-wrap:nowrap; align-items:center; gap:12px; padding:5px 8px; font-size:11px; }
+.rivoli-history .objective-row .task-title-link { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rivoli-history .objective-row > span { flex:none; white-space:nowrap; }
+.rivoli-history .objective-menu { position:relative; margin:0; }
+.rivoli-history .objective-menu summary { cursor:pointer; font-size:18px; }
+.rivoli-history .objective-menu .rivoli-actions { position:absolute; z-index:8; right:0; background:white; padding:8px; border:1px solid var(--line); box-shadow:var(--shadow); min-width:190px; }
+.rivoli-history main > #widget-journal { display:flex!important; flex-direction:column; order:-1; width:100%; height:500px!important; max-height:500px!important; min-height:0; margin:0 0 12px; }
+.rivoli-history #widget-journal .today-widget-heading, .rivoli-history #widget-journal .journal-left-column { display:none!important; }
+.rivoli-history #widget-journal .journal-layout { display:flex!important; flex:1; min-height:0; }
+.rivoli-history #widget-journal .journal-notes { display:flex!important; flex:1; height:100%; max-height:none; min-height:0; border:0; padding:0; }
+.rivoli-history #widget-journal .journal-note-list { flex:1; min-height:0; max-height:none; overflow-y:auto; overscroll-behavior:contain; }
+@media(max-width:720px) { .rivoli-history main > #widget-chart { height:270px!important; min-height:270px; } .rivoli-history .objective-row > span { font-size:9px; } .rivoli-history .rivoli-workspace .objective-row { gap:5px; } }
