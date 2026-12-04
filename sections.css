@@ -144,3 +144,33 @@ html.lite-mode .cover-banner .today-points span, html.lite-mode .cover-banner .t
   .cover-banner .rivoli-nav .rivoli-capture { font-size:11px; padding:8px 10px; }
   .cover-banner .today-points, html.lite-mode .cover-banner .today-points { justify-self:start; }
 }
+
+/* Une ligne pour les onglets et les commandes. */
+.cover-banner .rivoli-nav { gap:8px; }
+.cover-banner .rivoli-nav-tabs { flex:1; }
+.cover-banner .topbar-tools, html.lite-mode .cover-banner .topbar-tools { display:flex; flex:none; position:static; }
+.cover-banner .rivoli-nav .rivoli-capture { margin-left:0; }
+.cover-banner .topbar, html.lite-mode .cover-banner .topbar { bottom:49px; }
+.cover-banner, html.lite-mode .cover-banner { height:170px; }
+.cover-banner .today-points, html.lite-mode .cover-banner .today-points { justify-self:center; }
+#rivoli-workspace:empty { display:none; }
+.today-widget-heading { margin-bottom:8px; }
+.draft-inbox-icon { position:relative; border:0; background:transparent; font-size:23px; cursor:pointer; padding:3px 8px; }
+.draft-count { position:absolute; right:0; top:0; min-width:17px; height:17px; padding:0 4px; display:grid; place-items:center; background:#e53e46; border-radius:20px; color:white; font-size:10px; font-weight:700; }
+.draft-count[hidden] { display:none; }
+.today-objectives { border-top:1px solid var(--line); padding-top:8px; }
+.today-objectives h3,.journal-notes-heading h3 { font-size:12px; margin:0; }
+.today-objectives ul { list-style:none; margin:6px 0; padding:0; }
+.today-objectives li { display:flex; align-items:center; gap:5px; padding:3px 0; }
+.today-objectives li .points-badge { margin-left:auto; }
+.journal-notes-heading { margin-bottom:6px; gap:4px; }
+.task-title-link { font-size:10px; }
+html.lite-mode .today-widget-heading, html.lite-mode .today-objectives { display:none!important; }
+@media(max-width:720px) {
+  .cover-banner, html.lite-mode .cover-banner { height:160px; }
+  .cover-banner .rivoli-nav { gap:3px; }
+  .cover-banner .rivoli-nav a { font-size:10px; padding-inline:4px; }
+  .cover-banner .topbar-tools, html.lite-mode .cover-banner .topbar-tools { gap:3px; }
+  .cover-banner .rivoli-nav .rivoli-capture { padding-inline:7px; }
+  .cover-banner .today-points, html.lite-mode .cover-banner .today-points { justify-self:center; }
+}

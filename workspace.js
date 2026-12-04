@@ -227,21 +227,17 @@
     const data = app.workspaceData();
     const week = app.workspaceWeek();
     renderInbox();
-    if (!historyPage && !projectsPage && root.parentElement.matches('main')) {
-      root.parentElement.before(root);
-      root.classList.add('rivoli-today');
-    }
     if (historyPage) renderReview(data, week);
     else if (projectsPage) renderProjects(data, week);
     else {
+      root.innerHTML = '';
       const goals = app.workspaceObjectives(week);
-      const next = goals.find(isOpen);
+      const listEl = document.querySelector('#today-objectives-list');
+      listEl.innerHTML = goals.length ? goals.map(task => '<li><button type="button" class="task-title-link" data-task-detail="' + escape(task.id) + '">' + escape(task.title) + '</button><span class="points-badge">' + points(task.status === 'done' ? task.creditedPoints ?? task.points : app.workspaceTaskPoints(task)) + (task.status === 'done' ? ' · ✓' : '') + '</span></li>').join('') : '<li class="rivoli-muted">Aucun objectif épinglé.</li>';
       const pending = drafts().filter(draft => !draft.archivedAt).length;
-      root.innerHTML = '<div class="rivoli-page-heading"><h2>Aujourd’hui</h2><div class="rivoli-actions">' +
-        '<a href="#widget-program">Tâches du jour</a><a href="Compta.html">Compta</a>' +
-        button('Brouillons' + (pending ? ' · ' + pending : ''), 'inbox') + '</div></div>' +
-        '<p><a href="Points.html?page=historique">Objectifs de la semaine</a> · ' +
-        (next ? escape(next.title) : goals.length ? 'Tous atteints' : 'À définir') + '</p>';
+      const badge = document.querySelector('#draft-count');
+      badge.textContent = pending; badge.hidden = !pending;
+      badge.parentElement.setAttribute('aria-label', 'Ouvrir les brouillons, ' + pending + ' en attente');
     }
     const focused = document.documentElement.classList.contains('rivoli-focus');
     const focusButton = root.querySelector('[data-work="focus"]');

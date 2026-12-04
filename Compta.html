@@ -7,17 +7,25 @@
   <title>Compta · Rivoli</title>
   <link rel="stylesheet" href="compta.css?v=1">
   <script type="module" src="compta.js?v=2"></script>
+  <style>
+    body { background:#f4f5f8 url("port-de-mer.jpg") center / cover fixed no-repeat; }
+    .masthead.rivoli-accounting-banner { position:relative; isolation:isolate; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-end; max-width:none; height:170px; padding:12px 18px 8px; border:0; color:white; background:linear-gradient(180deg,rgba(18,22,30,.08),rgba(18,22,30,.76)),url("campagne-de-france.jpg") center 52% / cover; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    .accounting-brand { display:flex; justify-content:space-between; align-items:center; }
+    .accounting-brand a { display:flex; align-items:center; gap:8px; color:white; font-size:20px; text-decoration:none; }
+    .accounting-brand img { width:42px; height:42px; object-fit:cover; border-radius:10px; }
+    .accounting-brand .accounting-lite img { object-fit:contain; background:white; }
+    .masthead.rivoli-accounting-banner nav { display:flex; align-items:center; flex-wrap:nowrap; gap:8px; }
+    .accounting-tabs { display:flex; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; }
+    .accounting-tabs a { color:white; white-space:nowrap; padding:.45rem .65rem; font-size:.9rem; }
+    .accounting-tabs a[aria-current] { border-bottom:2px solid white; }
+    .masthead nav .accounting-note { flex:none; color:white; background:#315bd6; border-radius:9px; padding:8px 12px; font-weight:700; font-size:.9rem; }
+    @media(max-width:720px) { .masthead.rivoli-accounting-banner { height:160px; padding-inline:10px; } .accounting-tabs a { font-size:10px; padding-inline:4px; } }
+  </style>
 </head>
 <body>
-  <header class="masthead">
-    <a class="wordmark" href="Points.html">Rivoli</a>
-    <nav aria-label="Rivoli">
-      <a href="Points.html">Aujourd’hui</a>
-      <a href="Points.html?page=projets">Projets</a>
-      <a href="Compta.html" aria-current="page">Compta</a>
-      <a href="Points.html?page=historique">Historique</a>
-      <a href="Points.html?capture=1">＋ Capturer</a>
-    </nav>
+  <header class="masthead rivoli-accounting-banner">
+    <div class="accounting-brand"><a href="Points.html?lite=0"><img src="en-avant-logo.png" alt=""> <strong>Rivoli</strong></a><a href="Points.html?lite=1" class="accounting-lite" aria-label="Ouvrir Rivoli Lite" title="Ouvrir Rivoli Lite"><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Armoiries_de_la_ville_de_Paris_%281949%29.svg/250px-Armoiries_de_la_ville_de_Paris_%281949%29.svg.png" alt=""></a></div>
+    <nav aria-label="Rivoli"><span class="accounting-tabs"><a href="Points.html?lite=0">Aujourd’hui</a><a href="Points.html?page=projets">Projets</a><a href="Compta.html" aria-current="page">Compta</a><a href="Points.html?page=historique">Historique</a></span><a class="accounting-note" href="Points.html?lite=0&amp;capture=1">Note</a></nav>
   </header>
   <main>
     <header class="intro">

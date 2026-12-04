@@ -19,7 +19,7 @@
   <link rel="icon" href="en-avant-logo.png" type="image/png">
   <link rel="apple-touch-icon" href="en-avant-logo.png">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="sections.css?v=7">
+  <link rel="stylesheet" href="sections.css?v=8">
   <title>Rivoli</title>
 </head>
 <body>
@@ -32,7 +32,7 @@
         <div class="brand-row"><a class="brand" href="#top" aria-label="Rivoli, accueil"><img src="en-avant-logo.png" alt="" class="brand-logo"><span id="brand-name">Rivoli</span></a><span id="github-save-status" class="data-save-status" role="status" aria-label="Connexion GitHub…" title="Connexion GitHub…">⌛</span></div>
         <a id="version-link" class="version-switch" href="./Points.html?lite=1" aria-label="Ouvrir Rivoli Lite" title="Ouvrir Rivoli Lite"><img class="version-paris" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Armoiries_de_la_ville_de_Paris_%281949%29.svg/250px-Armoiries_de_la_ville_de_Paris_%281949%29.svg.png" alt=""><img class="version-venice" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Flag_of_Republic_of_Venice_%281659-1675%29.svg/330px-Flag_of_Republic_of_Venice_%281659-1675%29.svg.png" alt=""></a>
         <span class="today-points"><span>Relevé de situation</span><strong id="today-score">0</strong><small>pts</small></span>
-        <div class="topbar-tools"><button id="drive-import-button" class="data-transfer-button" type="button" aria-label="Données GitHub" title="Données GitHub">GitHub</button><button id="layout-toggle" class="icon-button layout-toggle" type="button" aria-label="Ajuster la disposition des widgets" title="Ajuster la disposition des widgets">⠿</button><button id="layout-reset" class="icon-button layout-reset hidden" type="button" aria-label="Réinitialiser la disposition" title="Réinitialiser la disposition">↺</button><button id="backup-button" class="icon-button hidden" aria-label="Sauvegarder ou restaurer" title="Sauvegarder ou restaurer">↗</button></div>
+
         <script>if(document.documentElement.classList.contains('lite-mode')){document.getElementById('brand-name').textContent='Rivoli Lite';const link=document.getElementById('version-link');link.href='./Points.html?lite=0';link.title=link.ariaLabel='Ouvrir Rivoli';}</script>
       </header>
       <nav class="rivoli-nav" aria-label="Rivoli">
@@ -42,7 +42,7 @@
           <a href="Compta.html">Compta</a>
           <a href="Points.html?page=historique" data-rivoli-page="historique">Historique</a>
         </div>
-        <button type="button" class="primary-button rivoli-capture" data-capture>Note</button>
+        <button type="button" class="primary-button rivoli-capture" data-capture>Note</button><div class="topbar-tools"><button id="drive-import-button" class="data-transfer-button" type="button" aria-label="Données GitHub" title="Données GitHub">GitHub</button><button id="layout-toggle" class="icon-button layout-toggle" type="button" aria-label="Ajuster la disposition des widgets" title="Ajuster la disposition des widgets">⠿</button><button id="layout-reset" class="icon-button layout-reset hidden" type="button" aria-label="Réinitialiser la disposition" title="Réinitialiser la disposition">↺</button><button id="backup-button" class="icon-button hidden" aria-label="Sauvegarder ou restaurer" title="Sauvegarder ou restaurer">↗</button></div>
       </nav>
     </section>
     <script>
@@ -69,9 +69,7 @@
         </div>
         </div>
         <section class="card journal-card" id="widget-journal" aria-labelledby="journal-heading">
-          <div class="section-heading"><h2 id="journal-heading">Journal</h2><div class="journal-heading-actions"><button type="button" id="journal-backfill-button" class="text-button">＋ Note rétrospective</button><button type="button" id="journal-import-button" class="text-button">Importer l’historique</button><input id="journal-import-file" type="file" accept="application/json,.json" hidden></div></div>
-          <div class="journal-layout">
-            <div class="journal-left-column">
+          <div class="section-heading today-widget-heading"><h2 id="journal-heading">Aujourd’hui</h2><button type="button" class="draft-inbox-icon" data-work="inbox" title="Ouvrir les brouillons" aria-label="Ouvrir les brouillons"><span aria-hidden="true">📑</span><span id="draft-count" class="draft-count" hidden></span></button></div><div class="journal-layout"><div class="journal-left-column">
               <section class="journal-goals"><div class="journal-subheading"><h3>Objectifs de la semaine</h3><div class="journal-goal-heading-actions"><span id="journal-goal-count">0 / 5</span><button id="journal-goal-history-button" class="journal-goal-history-button" type="button" aria-label="Historique des objectifs réalisés" title="Historique des objectifs réalisés">◷</button></div></div><ul id="journal-goal-list" class="journal-goal-list"></ul><form id="journal-goal-form" class="journal-goal-form"><input id="journal-goal-input" type="text" maxlength="100" placeholder="Ajouter un objectif…" aria-label="Nouvel objectif hebdomadaire" required><button type="submit" aria-label="Ajouter l’objectif">＋</button></form></section>
               <section class="journal-program" id="widget-program" aria-labelledby="program-heading">
                 <div class="section-heading program-section-heading"><h2 id="program-heading">Ordre du jour</h2><div id="program-routines" class="program-routine-actions" aria-label="Valider une routine"></div><span class="count-pill" id="program-count">0</span></div>
@@ -83,9 +81,10 @@
                   <label class="wake-metric"><span>Énergie <output id="daily-energy-value">Non renseigné</output></span><input id="daily-energy-input" type="range" min="0" max="5" step="1" value="0" aria-label="Énergie de 1 à 5, ou non renseignée"><span class="wake-slider-scale"><i>NR</i><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></span></label>
                 </div>
               </section>
+              <section class="today-objectives"><div class="journal-subheading"><h3>Objectifs de la semaine</h3><a href="Points.html?page=historique" aria-label="Gérer les objectifs">Gérer</a></div><ul id="today-objectives-list"></ul></section>
               <section class="journal-plan"><h3>Ordre du lendemain</h3><form id="journal-plan-form"><input id="journal-plan-input" type="text" placeholder="Prévoir la première note de demain…" aria-label="Ordre du lendemain"><button type="submit">Enregistrer</button></form></section>
             </div>
-            <section class="journal-notes"><div id="journal-note-list" class="journal-note-list" aria-live="polite"></div><form id="journal-note-form" class="journal-note-form"><textarea id="journal-note-input" placeholder="Écrire une note…" aria-label="Nouvelle note du jour" required></textarea><button type="submit">Ajouter</button></form></section>
+            <section class="journal-notes"><div class="section-heading journal-notes-heading"><h3>Journal</h3><div class="journal-heading-actions"><button type="button" id="journal-backfill-button" class="text-button">＋ Note rétrospective</button><button type="button" id="journal-import-button" class="text-button">Importer l’historique</button><input id="journal-import-file" type="file" accept="application/json,.json" hidden></div></div><div id="journal-note-list" class="journal-note-list" aria-live="polite"></div><form id="journal-note-form" class="journal-note-form"><textarea id="journal-note-input" placeholder="Écrire une note…" aria-label="Nouvelle note du jour" required></textarea><button type="submit">Ajouter</button></form></section>
           </div>
         </section>
       </div>
@@ -157,7 +156,7 @@
     <div id="rivoli-editor"></div>
   </dialog>
   <script src="app.js?v=objectifs-1"></script>
-  <script src="workspace.js?v=3"></script>
+  <script src="workspace.js?v=4"></script>
   <script src="github-data.js?v=entete-1"></script>
 </body>
 </html>
