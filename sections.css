@@ -1,0 +1,26 @@
+.rivoli-nav {
+  position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: center;
+  gap: .75rem; margin: .5rem auto 1rem; padding: .6rem 1rem; width: min(94%, 72rem);
+  border-radius: .65rem; background: #fffef9; color: #1d2925;
+}
+.rivoli-nav a { color: #205a47; text-decoration: none; padding: .35rem; }
+.rivoli-nav a[aria-current] { border-bottom: 2px solid; }
+html:not(.rivoli-history) #widget-accounting,
+html:not(.rivoli-history) #widget-history,
+html:not(.rivoli-history) #widget-graveyard,
+html:not(.rivoli-history) .bottom-dashboard-row { display: none !important; }
+.rivoli-history .top-dashboard-row,
+.rivoli-history #widget-note,
+.rivoli-history #widget-money,
+.rivoli-history #widget-routines,
+.rivoli-history #widget-accounting,
+.rivoli-history #widget-tasks,
+.rivoli-history #widget-calendar,
+.rivoli-history #task-calendar-links { display: none !important; }
+.rivoli-history .dashboard-grid,
+.rivoli-history .bottom-dashboard-row,
+.rivoli-history .side-widgets { display: block !important; width: 100%; }
+.rivoli-history .left-widgets { display: none !important; }
+.rivoli-history #widget-history, .rivoli-history #widget-graveyard { display: block !important; margin-block: 1rem; }
+.rivoli-history #log-list { max-height: none; overflow: visible; }
+.rivoli-history #widget-layout-button { display: none; }

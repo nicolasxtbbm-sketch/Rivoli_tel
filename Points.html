@@ -7,10 +7,18 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="Rivoli — suivi du quotidien, de l’agenda et des objectifs.">
   <link id="app-manifest" rel="manifest" href="manifest.webmanifest">
-  <script>if(new URLSearchParams(location.search).get('lite')==='1'){document.documentElement.classList.add('lite-mode');document.title='Rivoli · Lite';document.getElementById('app-manifest')?.setAttribute('href','manifest-lite.webmanifest');}</script>
+  <script>
+    const rivoliPage = new URLSearchParams(location.search);
+    if (rivoliPage.get('page') === 'historique') document.documentElement.classList.add('rivoli-history');
+    else if (rivoliPage.get('lite') === '1' || (rivoliPage.get('lite') !== '0' && matchMedia('(max-width: 700px) and (pointer: coarse)').matches)) {
+      document.documentElement.classList.add('lite-mode');
+      document.getElementById('app-manifest').setAttribute('href','manifest-lite.webmanifest');
+    }
+  </script>
   <link rel="icon" href="en-avant-logo.png" type="image/png">
   <link rel="apple-touch-icon" href="en-avant-logo.png">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="sections.css?v=1">
   <title>Rivoli</title>
 </head>
 <body>
@@ -24,6 +32,14 @@
         <div class="topbar-actions"><span class="today-points"><span>Relevé de situation</span><strong id="today-score">0</strong><small>pts</small></span><div class="topbar-tools"><span id="github-save-status" class="data-save-status" role="status">Connexion GitHub…</span><a id="version-link" class="version-link" href="./Points.html?lite=1">Lite</a><button id="drive-import-button" class="data-transfer-button" type="button" aria-label="Réglages GitHub" title="Données GitHub">Données GitHub</button><button id="drive-export-button" class="data-transfer-button" type="button" aria-label="Recharger depuis GitHub" title="Recharger depuis GitHub">↻</button><button id="layout-toggle" class="icon-button layout-toggle" type="button" aria-label="Ajuster la disposition des widgets" title="Ajuster la disposition des widgets">⠿</button><button id="layout-reset" class="icon-button layout-reset hidden" type="button" aria-label="Réinitialiser la disposition" title="Réinitialiser la disposition">↺</button><button id="backup-button" class="icon-button hidden" aria-label="Sauvegarder ou restaurer" title="Sauvegarder ou restaurer">↗</button></div></div>
       </header>
     </section>
+    <nav class="rivoli-nav" aria-label="Rivoli">
+      <a href="Points.html">Aujourd’hui</a>
+      <a href="Compta.html">Compta</a>
+      <a href="Points.html?page=historique">Historique</a>
+    </nav>
+    <script>
+      document.querySelectorAll('.rivoli-nav a')[rivoliPage.get('page') === 'historique' ? 2 : 0].setAttribute('aria-current','page');
+    </script>
     <main id="top">
       <div class="top-dashboard-row">
         <div class="chart-rolodex-column">

@@ -1,0 +1,581 @@
+import { accountNames, assemble, categories, dateOf, expectedPay, kinds, nextDay, sum, treasurySeries } from './compta-model.js?v=1';
+
+const $ = selector => document.querySelector(selector);
+const currency = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+const euros = cents => currency.format(cents / 100);
+const dateLabel = day => new Date(day + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const option = (value, label, active) => '<option value="' + escape(value) + '"' + (value === active ? ' selected' : '') + '>' + escape(label) + '</option>';
+const localDay = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' }).format(new Date());
+const preview = new URLSearchParams(location.search).get('preview') === '1';
+const today = preview ? '2026-12-04' : localDay();
+const github = 'https://api.github.com/repos/nicolasxtbbm-sketch/rivoli-data';
+const codec = new TextEncoder();
+const privateToken = () => localStorage.getItem('rivoli:github-data-token:v1');
+const filters = { view: 'treasury', month: today.slice(0, 7), account: '', query: '', scope: 'total', category: '' };
+let bankBaseline;
+let feeds = [];
+let book = { entries: {}, plans: {} };
+let thunes = [];
+let rows = [];
+let review = [];
+let payroll = [];
+let syncStatus = '';
+const colors = ['#205a47','#a76032','#b39b51','#5c7993','#875a7b','#4a8874','#a94e54','#51665e'];
+
+function setStatus(message) {
+  $('#status').textContent = message;
+}
+function api(path, init = {}) {
+  const token = privateToken();
+  if (preview || !token) throw new Error('Ouvre les réglages GitHub de Rivoli pour connecter cet appareil.');
+  return fetch(github + path, { ...init, cache: 'no-store', headers: {
+    Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token,
+    'X-GitHub-Api-Version': '2022-11-28', ...init.headers,
+  } });
+}
+async function file(name, optional = false) {
+  const response = await api('/contents/' + encodeURIComponent(name));
+  if (optional && response.status === 404) return null;
+  if (!response.ok) throw new Error('GitHub ne peut pas lire ' + name + ' (' + response.status + ').');
+  const data = await response.json();
+  const bytes = Uint8Array.from(atob(data.content.replace(/\s/g, '')), char => char.charCodeAt(0));
+  return { sha: data.sha, value: JSON.parse(new TextDecoder().decode(bytes)) };
+}
+function asBase64(text) {
+  const bytes = codec.encode(text);
+  let result = '';
+  for (let i = 0; i < bytes.length; i += 8192) result += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(result);
+}
+async function saveChange(section, id, update, original) {
+  if (preview) {
+    book = { ...book, [section]: { ...book[section], [id]: update } };
+    return;
+  }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const from = await file('compta-edits.json', true);
+    const latest = from?.value || { entries: {}, plans: {} };
+    if (JSON.stringify(latest[section]?.[id] ?? null) !== JSON.stringify(original ?? null)) {
+      throw new Error('Cette ligne a été modifiée sur un autre appareil. Ferme le détail et recharge la page.');
+    }
+    const next = { ...latest, format: 'rivoli-compta-edits-v1', [section]: { ...latest[section], [id]: update } };
+    const response = await api('/contents/compta-edits.json', { method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Enregistrer un changement comptable', content: asBase64(JSON.stringify(next)), ...(from?.sha ? { sha: from.sha } : {}) }),
+    });
+    if (response.ok) { book = next; return; }
+    if (![409, 422].includes(response.status)) throw new Error('Enregistrement GitHub impossible (' + response.status + ').');
+  }
+  throw new Error('GitHub est occupé. Réessaie cet enregistrement dans un instant.');
+}
+async function readFeeds() {
+  const accounts = [['REV-C', 'revolut-feed.json'], ['LBP', 'lbp-feed.json']];
+  const result = await Promise.all(accounts.map(async ([account, path]) => [account, await file(path, true)]));
+  return result.map(([account, item]) => [account, item?.value, item?.sha]);
+}
+
+function sample() {
+  const sampleDaily = Array.from({length: 100}, (_, i) => {
+    const lbp = 320000 + Math.round(39000 * Math.cos(i / 11)) - i * 450;
+    const rev = 580000 + Math.round(59000 * Math.sin(i / 9)) + Math.floor(i / 30) * 11200;
+    return [nextDay(today, i - 100), lbp, rev, lbp + rev];
+  });
+  const places = ['Café du canal','Marché couvert','Casque audio','Concert du vendredi','Métro','Librairie','Pharmacie','Bricolage'];
+  const sampleRows = Array.from({length: 95}, (_, i) => ({
+    id: 'demo-' + i, account: i % 2 ? 'REV-C' : 'LBP', date: nextDay(today, -i),
+    cents: -(925 + i * 191 % 7400), category: categories[i % categories.length], kind: 'personal', reason: places[i % places.length]
+  }));
+  for (let month = 0; month < 3; month++) {
+    for (const [i, reason, cents, kind] of [[0,'Prêt immobilier',-72000,'fixed'],[1,'Mutuelle',-4200,'fixed'],[2,'Paie Grand Chemin',168000,'income'],[3,'Remboursement association',16000,'third'],[4,'Virement depuis l’épargne',30000,'transfer']]) {
+      sampleRows.push({ id: 'demo-extra-' + month + '-' + i, account: 'LBP', date: nextDay(today, -month * 31 - i), reason, cents, kind, category: kind === 'fixed' ? 'Fixe' : '' });
+    }
+  }
+  bankBaseline = { asOf: nextDay(today, -1), daily: sampleDaily, movements: sampleRows, fixed: [{name:'Prêt immobilier', cents:72000},{name:'Mutuelle', cents:4200}] };
+  feeds = [['REV-C', { balance:{date:today,cents:60323}, movements:[
+    { id:'demo-pending', date:today, cents:-2250, status:'PDNG', reason:'Café près de la gare' },
+    { id:'demo-credit', date:today, cents:5200, status:'BOOK', reason:'Remboursement lunettes' }
+  ] }], ['LBP', { balance:{date:today,cents:350000}, movements:[] }]];
+  thunes = [{ id:'demo-shift', type:'income', reason:'Grand Chemin', amount:125, date:'2026-11-24' }];
+  book.plans = { 'demo-plan': { date:nextDay(today, 9), cents:-72000, label:'Prêt immobilier' } };
+}
+
+function refresh() {
+  ({ rows, review } = assemble(bankBaseline, feeds.map(([account, feed]) => [account, feed]), book.entries || {}));
+  payroll = expectedPay(thunes, rows, today);
+  $('#review-count').textContent = review.length ? '(' + review.length + ')' : '';
+  render();
+}
+function head(title, action = '') {
+  return '<header class="view-head"><h2>' + title + '</h2>' + action + '</header>';
+}
+function amount(cents) {
+  return '<strong class="amount ' + (cents >= 0 ? 'credit' : 'debit') + '">' + escape(euros(cents)) + '</strong>';
+}
+function bankRow(row) {
+  const state = row.status === 'PDNG' ? 'En attente bancaire' : row.provisional ? 'À rapprocher' : (kinds[row.kind] || 'À classer');
+  return '<li><button class="transaction" type="button" data-row="' + escape(row.id) + '"><strong>' + escape(row.label) +
+    '</strong>' + amount(row.cents) + '<small>' + escape(accountNames[row.account] || row.account) + ' · ' + escape(state) +
+    (row.category && row.category !== kinds[row.kind] ? ' · ' + escape(row.category) : '') + '</small></button></li>';
+}
+function list(lines, empty = 'Aucune opération sur cette période.') {
+  if (!lines.length) return '<p class="muted">' + empty + '</p>';
+  let result = '';
+  let date;
+  for (const row of lines) {
+    if (date !== row.date) {
+      if (date) result += '</ul>';
+      date = row.date;
+      result += '<h3 class="date-group">' + escape(dateLabel(date)) + '</h3><ul class="list">';
+    }
+    result += bankRow(row);
+  }
+  return result + '</ul>';
+}
+function listFilters(includeCategory = false) {
+  return '<div class="filters"><label>Mois<input type="month" data-filter="month" value="' + filters.month +
+    '"></label><label>Compte<select data-filter="account">' + option('', 'Tous les comptes', filters.account) +
+    Object.entries(accountNames).map(([id, name]) => option(id, name, filters.account)).join('') +
+    '</select></label><label>Rechercher<input type="search" data-filter="query" value="' + escape(filters.query) + '"></label>' +
+    (includeCategory ? '<label>Catégorie<select data-filter="category">' + option('', 'Toutes', filters.category) +
+      categories.map(key => option(key, key, filters.category)).join('') + '</select></label>' : '') + '</div>';
+}
+function filtered(lines) {
+  const search = filters.query.trim().toLocaleLowerCase('fr-FR');
+  return lines.filter(row => (!filters.month || row.date.startsWith(filters.month)) &&
+    (!filters.account || row.account === filters.account) &&
+    (!filters.category || filters.view !== 'personal' || (row.category || 'Autres') === filters.category) &&
+    (!search || [row.label, row.reason, row.comment].join(' ').toLocaleLowerCase('fr-FR').includes(search)));
+}
+
+function fixedView() {
+  const fixed = rows.filter(row => row.kind === 'fixed' && !row.provisional && row.cents < 0);
+  const items = bankBaseline.fixed.map(item => ({...item,cents:book.budgets?.[item.name]?.cents ?? item.cents}));
+  const monthly = sum(items);
+  const months = [...new Set([...(bankBaseline.daily || []).map(row => row[0].slice(0, 7)), ...fixed.map(row => row.date.slice(0, 7))])]
+    .filter(month => month >= (bankBaseline.firstFullMonth || '2026-06')).reverse();
+  const last = bankBaseline.asOf.slice(0, 7);
+  const table = months.map(month => {
+    const real = -sum(fixed.filter(row => row.date.startsWith(month)));
+    const full = month < last;
+    return '<tr><td>' + month + (full ? '' : ' <small>partiel</small>') + '</td><td>' + euros(monthly) + '</td><td>' +
+      euros(real) + '</td><td>' + (full ? amount(real - monthly) : '—') + '</td></tr>';
+  }).join('');
+  const cumulative = -sum(fixed.filter(row => months.includes(row.date.slice(0, 7)) && row.date.slice(0, 7) < last)) -
+    monthly * months.filter(month => month < last).length;
+  return '<section class="panel">' + head('Dépenses fixes') + '<p>Budget lissé actuel <strong>' + euros(monthly) +
+    '</strong> par mois · Écart sur les mois clos <strong>' + euros(cumulative) +
+    '</strong></p><table class="table"><thead><tr><th>Mois</th><th>Lissé</th><th>Débité</th><th>Écart</th></tr></thead><tbody>' +
+    table + '</tbody></table><details><summary>Détail du budget</summary><ul>' + items.map(item =>
+      '<li><button type="button" class="link-button" data-budget="' + escape(item.name) + '">' + escape(item.name) + ' · ' + euros(item.cents) + '/mois</button></li>').join('') +
+    '</ul></details><details><summary>Débits fixes du mois sélectionné</summary>' +
+    listFilters() + '<div data-results>' + list(filtered(fixed)) + '</div></details></section>';
+}
+function personalView() {
+  const personal = rows.filter(row => row.kind === 'personal' && !row.provisional && row.cents < 0);
+  const monthRows = personal.filter(row => row.date.startsWith(filters.month));
+  const breakdown = new Map();
+  for (const row of monthRows) {
+    const cat = categories.includes(row.category) ? row.category : 'Autres';
+    breakdown.set(cat, (breakdown.get(cat) || 0) - row.cents);
+  }
+  const total = -sum(monthRows);
+  let start = 0;
+  const segments = [];
+  const legend = [...breakdown.entries()].sort((a, b) => b[1] - a[1]).map(([category, cents], i) => {
+    const percent = cents * 100 / total;
+    const color = colors[i % colors.length];
+    segments.push(color + ' ' + start + '% ' + (start + percent) + '%');
+    start += percent;
+    return '<button type="button" data-category="' + escape(category) + '"><span><i style="background:' + color + '"></i>' + escape(category) +
+      '</span><strong>' + euros(cents) + ' · ' + Math.round(percent) + '%</strong></button>';
+  }).join('');
+  const trends = new Map();
+  for (const row of personal) trends.set(row.date.slice(0, 7), (trends.get(row.date.slice(0, 7)) || 0) - row.cents);
+  const months = [...trends.entries()].sort(([a],[b]) => b.localeCompare(a)).slice(0, 12);
+  return '<section class="panel">' + head('Dépenses discrétionnaires') + listFilters(true) + '<p>Total de ' +
+    escape(filters.month) + ' <strong>' + euros(total) + '</strong></p>' +
+    (total ? '<div class="breakdown"><div class="pie" aria-hidden="true" style="background:conic-gradient(' +
+      segments.join(',') + ')"></div><div class="legend">' + legend + '</div></div>' : '<p class="muted">Aucune dépense personnelle classée ce mois-ci.</p>') +
+    '<details><summary>Tendance mensuelle</summary><table class="table"><thead><tr><th>Mois</th><th>Dépenses</th><th>Variation</th></tr></thead><tbody>' +
+    months.map(([month, value], i) => '<tr><td>' + month + '</td><td>' + euros(value) + '</td><td>' +
+      (months[i + 1] ? ((value / months[i + 1][1] - 1) * 100).toLocaleString('fr-FR', {maximumFractionDigits: 1, signDisplay:'always'}) + ' %' : '—') + '</td></tr>').join('') +
+    '</tbody></table></details><div data-results>' + list(filtered(personal)) + '</div></section>';
+}
+function observation(account, feed) {
+  const balance = feed?.balance;
+  if (!balance || !Number.isSafeInteger(balance.cents) || !/^\d{4}-\d{2}-\d{2}$/.test(balance.date)) return null;
+  return { ...balance, scope: account === 'REV-C' ? 'REV' : account, account, available: true };
+}
+function treasuryView() {
+  const base = bankBaseline.daily.at(-1);
+  const plans = Object.entries(book.plans || {}).filter(([, plan]) => plan && plan.date > today)
+    .map(([id, plan]) => ({...plan, id}));
+  const scheduled = payroll.filter(group => !group.overdue).map(group => ({...group, label: group.employer}));
+  const actual = feeds.map(([account, feed]) => observation(account, feed)).filter(Boolean);
+  // Revolut's live feed covers the current account. The historical line includes savings.
+  const liveRevolut = actual.find(row => row.account === 'REV-C');
+  const comparable = actual.filter(row => row.account === 'LBP');
+  if (liveRevolut && Number.isSafeInteger(bankBaseline.balances?.revolutSavings)) {
+    comparable.push({...liveRevolut, cents: liveRevolut.cents + bankBaseline.balances.revolutSavings, estimated: true});
+  }
+  const points = treasurySeries(bankBaseline.daily, comparable, [...plans, ...scheduled], today, filters.scope);
+  const projected = points.filter(point => point.forecast);
+  const low = projected.reduce((best, point) => !best || point.cents < best.cents ? point : best, null);
+  const options = [['total','Total bancaire'],['LBP','La Banque Postale'],['REV','Revolut consolidé']]
+    .map(([key, name]) => option(key, name, filters.scope)).join('');
+  const cards = [
+    { label:'Total consolidé contrôlé', date:base[0], cents:base[3] },
+    { label:'La Banque Postale', ...(actual.find(row => row.account === 'LBP') || {date:base[0],cents:base[1]}) },
+    { label:'Revolut courant', ...(liveRevolut || {date:base[0],cents:bankBaseline.balances?.revolutCurrent}) },
+    { label:'Revolut épargne', date:base[0], cents:bankBaseline.balances?.revolutSavings },
+  ].filter(card => Number.isSafeInteger(card.cents)).map(card =>
+    '<article><small>' + escape(card.label) + '</small><strong>' + euros(card.cents) + '</strong><small>' +
+    escape(dateLabel(card.date)) + (card.available ? ' · disponible' : '') + '</small></article>').join('');
+  const expected = payroll.map(group => '<tr><td>' + escape(group.employer) + ' · ' + escape(group.month) +
+    '</td><td>' + escape(dateLabel(group.date)) + '</td><td>' + euros(group.cents) +
+    (group.overdue ? ' <small>à vérifier</small>' : '') + '</td></tr>');
+  const manual = plans.map(plan => '<tr><td><button type="button" class="link-button" data-plan="' +
+    escape(plan.id) + '">' + escape(plan.label) + '</button></td><td>' + escape(dateLabel(plan.date)) + '</td><td>' +
+    euros(plan.cents) + '</td></tr>');
+  const mixed = comparable.some(row => row.estimated);
+  const stale = projected.length && base[0] < today && !mixed;
+  $('#content').innerHTML = '<section class="panel">' + head('Soldes bancaires') + '<div class="cards">' + cards + '</div></section>' +
+    '<section class="panel">' + head('Tréso au fil du temps', '<label>Compte<select data-filter="scope">' + options +
+    '</select></label>') + '<div class="chart-key"><span>Historique</span><span class="forecast">Prévision</span></div>' +
+    '<div class="chart-scroll" tabindex="0" aria-label="Courbe de trésorerie défilante"><canvas id="treasury-chart" role="img" aria-label="Soldes quotidiens et prévision"></canvas></div>' +
+    '<label>Date sur la courbe<input id="chart-cursor" type="range" min="0" max="' + Math.max(0,points.length - 1) +
+    '" value="' + Math.max(0,points.findLastIndex(point => !point.forecast)) + '"></label><p id="chart-readout" class="muted"></p>' +
+    (low ? '<p>Point bas prévu <strong>' + euros(low.cents) + '</strong> le ' + escape(dateLabel(low.date)) + '</p>' : '') +
+    (mixed ? '<p class="muted">Le solde d’épargne Revolut date du ' + escape(dateLabel(base[0])) + '. Le total actualisé qui l’utilise est estimé.</p>' : '') +
+    (stale ? '<p class="muted">Projection à partir du total consolidé contrôlé le ' + escape(dateLabel(base[0])) +
+      '. Elle couvre les échéances affichées ci-dessous.</p>' : '') + '</section>' +
+    '<section class="panel">' + head('Échéances', '<button type="button" data-plan="">Ajouter une échéance</button>') +
+    (expected.length || manual.length ? '<table class="table"><thead><tr><th>Origine</th><th>Date</th><th>Montant</th></tr></thead><tbody>' +
+      [...expected, ...manual].join('') + '</tbody></table>' : '<p class="muted">Aucune échéance renseignée.</p>') + '</section>';
+  drawChart(points);
+}
+function drawChart(points) {
+  if (!points.length) return;
+  const canvas = $('#treasury-chart');
+  const wrapper = canvas.parentElement;
+  const width = Math.max(wrapper.clientWidth, 126 + points.length * 6);
+  const height = 245;
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.style.width = width + 'px';
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  const minimum = Math.min(...points.map(point => point.cents));
+  const maximum = Math.max(...points.map(point => point.cents));
+  const span = Math.max(100, maximum - minimum);
+  const left = 70;
+  const top = 18;
+  const bottom = height - 33;
+  const x = index => left + index / Math.max(1, points.length - 1) * (width - left - 44);
+  const y = cents => bottom - (cents - minimum) / span * (bottom - top);
+  const slider = $('#chart-cursor');
+  const paint = () => {
+    context.setTransform(ratio,0,0,ratio,0,0);
+    context.clearRect(0,0,width,height);
+    context.font = '12px system-ui';
+    for (let i = 0; i <= 4; i++) {
+      const value = minimum + span / 4 * i;
+      const py = y(value);
+      context.strokeStyle = '#dce1d7';
+      context.beginPath(); context.moveTo(left,py); context.lineTo(width - 20,py); context.stroke();
+      context.fillStyle = '#52635b';
+      context.fillText(Math.round(value / 100).toLocaleString('fr-FR') + ' €', 4, py + 4);
+    }
+    for (const forecast of [false,true]) {
+      context.strokeStyle = forecast ? '#a45b25' : '#205a47';
+      context.lineWidth = 2.5;
+      context.setLineDash(forecast ? [5,4] : []);
+      context.beginPath();
+      let started = false;
+      points.forEach((point,index) => {
+        if (point.forecast !== forecast) return;
+        if (started) context.lineTo(x(index),y(point.cents));
+        else { context.moveTo(x(index),y(point.cents)); started = true; }
+      });
+      context.stroke();
+    }
+    context.setLineDash([]);
+    context.fillStyle = '#52635b';
+    points.forEach((point, index) => {
+      if (index && index % 20) return;
+      context.fillText(point.date.slice(8) + '/' + point.date.slice(5,7), x(index) - 12, height - 8);
+    });
+    const index = Number(slider.value);
+    const point = points[index];
+    context.fillStyle = point.forecast ? '#a45b25' : '#205a47';
+    context.beginPath(); context.arc(x(index),y(point.cents),5,0,Math.PI*2); context.fill();
+    $('#chart-readout').textContent = dateLabel(point.date) + ' · ' + euros(point.cents) +
+      (point.forecast ? ' · prévu' : point.estimated ? ' · estimé' : point.available ? ' · disponible' : ' · clôture');
+  };
+  const reveal = () => { wrapper.scrollLeft = Math.max(0, x(Number(slider.value)) - wrapper.clientWidth * .72); };
+  slider.addEventListener('input', () => { paint(); reveal(); });
+  canvas.addEventListener('click', event => {
+    const offset = event.clientX - canvas.getBoundingClientRect().left;
+    slider.value = Math.max(0, Math.min(points.length - 1, Math.round((offset - left) / (width - left - 44) * (points.length - 1))));
+    paint();
+  });
+  paint();
+  reveal();
+}
+
+function render() {
+  for (const tab of document.querySelectorAll('[data-view]')) {
+    tab.setAttribute('aria-pressed', String(tab.dataset.view === filters.view));
+  }
+  if (filters.view === 'treasury') return treasuryView();
+  if (filters.view === 'fixed') { $('#content').innerHTML = fixedView(); return; }
+  if (filters.view === 'personal') { $('#content').innerHTML = personalView(); return; }
+  const heading = { income: 'Toutes les entrées', operations: 'Opérations', review: 'À vérifier' }[filters.view];
+  const lines = filters.view === 'review' ? review : filters.view === 'income' ? rows.filter(row => row.cents > 0) : rows;
+  const selected = filtered(lines);
+  const income = filters.view === 'income'
+    ? '<p>Crédits constatés sur la sélection <strong>' + euros(sum(selected.filter(row => !row.provisional))) + '</strong></p>'
+    : '';
+  $('#content').innerHTML = '<section class="panel">' + head(heading) + listFilters() + income + list(selected) + '</section>';
+}
+
+function detailHeader(title) {
+  return '<header class="dialog-head"><h2>' + escape(title) +
+    '</h2><form method="dialog"><button aria-label="Fermer">Fermer</button></form></header>';
+}
+const asMoney = value => {
+  const cleaned = value.trim().replace(',', '.');
+  return /^-?\d+(?:\.\d{1,2})?$/.test(cleaned) ? Math.round(Number(cleaned) * 100) : NaN;
+};
+function openBudget(name) {
+  const item = bankBaseline.fixed.find(row => row.name === name);
+  if (!item) return;
+  const previous = book.budgets?.[name];
+  const dialog = $('#detail');
+  $('#detail-content').innerHTML = detailHeader(name) + '<form class="edit"><label>Budget mensuel en euros' +
+    '<input name="amount" required inputmode="decimal" value="' + ((previous?.cents ?? item.cents) / 100) +
+    '"></label><output role="status"></output><button type="submit" class="primary">Enregistrer</button></form>';
+  const form = dialog.querySelector('.edit');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const cents = asMoney(new FormData(form).get('amount'));
+    if (!Number.isSafeInteger(cents) || cents < 0) {
+      form.querySelector('output').textContent = 'Saisis un montant positif ou nul.';
+      return;
+    }
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+      await saveChange('budgets', name, {cents}, previous);
+      dialog.close(); refresh();
+    } catch (error) {
+      form.querySelector('output').textContent = error.message;
+      button.disabled = false;
+    }
+  });
+  dialog.showModal();
+}
+function openPlan(id) {
+  const original = book.plans?.[id];
+  const formId = id || crypto.randomUUID();
+  const dialog = $('#detail');
+  $('#detail-content').innerHTML = detailHeader(original ? 'Modifier l’échéance' : 'Nouvelle échéance') +
+    '<form class="edit"><label>Libellé<input name="label" required maxlength="80" value="' + escape(original?.label) +
+    '"></label><label>Date<input name="date" type="date" required min="' + nextDay(today,1) + '" value="' + escape(original?.date) +
+    '"></label><label>Montant signé en euros<input name="amount" required inputmode="decimal" value="' + (original ? original.cents / 100 : '') +
+    '"></label><output role="status"></output><button class="primary" type="submit">Enregistrer</button>' +
+    (original ? '<button type="button" data-remove-plan>Supprimer l’échéance</button>' : '') + '</form>';
+  const form = dialog.querySelector('.edit');
+  const save = async update => {
+    for (const button of form.querySelectorAll('button')) button.disabled = true;
+    try {
+      await saveChange('plans', formId, update, original);
+      dialog.close(); refresh();
+    } catch (error) {
+      form.querySelector('output').textContent = error.message;
+      for (const button of form.querySelectorAll('button')) button.disabled = false;
+    }
+  };
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const values = new FormData(form);
+    const cents = asMoney(values.get('amount'));
+    if (!Number.isSafeInteger(cents) || !cents) {
+      form.querySelector('output').textContent = 'Saisis un montant non nul avec au maximum deux décimales.';
+      return;
+    }
+    save({label:values.get('label').trim(),date:values.get('date'),cents});
+  });
+  form.querySelector('[data-remove-plan]')?.addEventListener('click', () => save(null));
+  dialog.showModal();
+}
+function openRow(row) {
+  const original = book.entries?.[row.id];
+  const annotation = original || {};
+  const historyOptions = (row.candidates || []).map(candidate =>
+    option(candidate.id, dateLabel(candidate.date) + ' · ' + (candidate.note || candidate.reason), annotation.historyId)).join('');
+  const affordable = thunes.filter(entry => typeof entry.id === 'string' &&
+    (entry.type === 'expense') === (row.cents < 0) && Math.abs(Date.parse(entry.date) - Date.parse(row.date)) <= 7 * 86400000);
+  const alreadyLinked = new Set(rows.filter(other => other.id !== row.id).map(other => other.annotation.manualId).filter(Boolean));
+  const manualOptions = affordable.filter(entry => !alreadyLinked.has(entry.id)).map(entry =>
+    option(entry.id, dateLabel(entry.date) + ' · ' + entry.reason + ' · ' + euros(Math.round(entry.amount * 100)), annotation.manualId)).join('');
+  const payOptions = row.cents > 0 ? payroll.map(group =>
+    option(group.id, group.employer + ' · ' + group.month + ' · ' + euros(group.cents) + ' prévus', annotation.payroll)).join('') : '';
+  const dialog = $('#detail');
+  $('#detail-content').innerHTML = detailHeader(row.label) + '<p>' + amount(row.cents) + ' · ' + escape(dateLabel(row.date)) +
+    ' · ' + escape(accountNames[row.account] || row.account) + '</p><details class="raw-label"><summary>Libellé bancaire</summary><p>' + escape(row.reason) + '</p></details>' +
+    '<form class="edit"><label>Libellé court<input name="label" maxlength="30" value="' + escape(annotation.label || row.label) +
+    '"></label><label>Nature<select name="kind">' + Object.entries(kinds).map(([key,name]) => option(key,name,row.kind)).join('') +
+    '</select></label><label>Catégorie<select name="category">' + option('', 'Sans catégorie', row.category) +
+    [...new Set([...categories, row.category].filter(Boolean))].map(category => option(category,category,row.category)).join('') +
+    '</select></label><label>Commentaire<textarea name="comment" maxlength="250">' + escape(row.comment) + '</textarea></label>' +
+    (historyOptions && row.status === 'BOOK' ? '<label>Écriture historique<select name="historyId">' +
+      option('', 'Choisir une écriture', annotation.historyId) + historyOptions + '</select></label>' : '') +
+    (row.overlap && row.status === 'BOOK' ? '<label><span><input type="checkbox" name="keep"' +
+      (annotation.keep ? ' checked' : '') + '> Garder comme opération distincte</span></label>' : '') +
+    (manualOptions && row.status !== 'PDNG' ? '<label>Lier à une saisie Thunes<select name="manualId">' +
+      option('', 'Aucune', annotation.manualId) + manualOptions + '</select></label>' : '') +
+    (payOptions && row.status !== 'PDNG' ? '<label>Solder une paie prévue<select name="payroll">' +
+      option('', 'Aucune', annotation.payroll) + payOptions + '</select></label>' : '') +
+    '<output role="status"></output><button type="submit" class="primary">Enregistrer</button></form>';
+  const form = dialog.querySelector('.edit');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const values = new FormData(form);
+    const next = { ...annotation };
+    for (const [name,value] of values) next[name] = typeof value === 'string' ? value.trim() : value;
+    if (form.elements.keep) next.keep = values.has('keep') && !next.historyId;
+    if (next.manualId && next.payroll) {
+      form.querySelector('output').textContent = 'Choisis une saisie Thunes ou une paie complète.';
+      return;
+    }
+    const save = form.querySelector('button[type=submit]');
+    save.disabled = true;
+    try {
+      await saveChange('entries', row.id, next, original);
+      dialog.close(); refresh();
+    } catch (error) {
+      form.querySelector('output').textContent = error.message;
+      save.disabled = false;
+    }
+  });
+  dialog.showModal();
+}
+async function synchronize() {
+  const button = $('#sync');
+  button.disabled = true;
+  setStatus('Synchronisation bancaire en cours…');
+  syncStatus = '';
+  try {
+    const before = new Map(feeds.map(([account,,sha]) => [account,sha]));
+    const begin = await api('/actions/workflows/revolut.yml/dispatches', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: 'main' })
+    });
+    if ([401,403,404].includes(begin.status)) throw new Error('Le jeton GitHub doit avoir Actions en écriture sur rivoli-data.');
+    if (!begin.ok) throw new Error('GitHub a refusé la synchronisation (' + begin.status + ').');
+    const run = begin.status === 200 ? await begin.json().catch(() => null) : null;
+    const runId = run?.workflow_run_id || run?.id;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      const latest = await readFeeds();
+      const names = latest.filter(([account,,sha]) => sha && before.get(account) !== sha)
+        .map(([account]) => accountNames[account]);
+      if (names.length) {
+        const skipped = latest.map(([account]) => accountNames[account]).filter(name => !names.includes(name));
+        feeds = latest;
+        refresh();
+        syncStatus = 'Actualisé · ' + names.join(', ') +
+          (skipped.length ? '. Aucune nouvelle lecture pour ' + skipped.join(', ') + '.' : '.');
+        setStatus(syncStatus);
+        return;
+      }
+      if (runId) {
+        const response = await api('/actions/runs/' + runId);
+        if (response.ok) {
+          const status = await response.json();
+          if (status.status === 'completed' && status.conclusion !== 'success') throw new Error('La lecture a échoué dans GitHub Actions.');
+        }
+      }
+    }
+    setStatus('La synchronisation est toujours en attente. Recharge la page dans un instant.');
+  } catch (error) {
+    setStatus(error.message);
+  } finally { button.disabled = false; }
+}
+$('.tabs').addEventListener('click', event => {
+  const button = event.target.closest('[data-view]');
+  if (!button) return;
+  filters.view = button.dataset.view;
+  filters.query = '';
+  filters.account = '';
+  filters.category = '';
+  render();
+});
+$('#content').addEventListener('change', event => {
+  if (!event.target.dataset.filter) return;
+  const previous = event.target.dataset.filter;
+  const keepOpen = event.target.closest('details')?.open;
+  filters[previous] = event.target.value;
+  render();
+  const next = $('#content').querySelector('[data-filter="' + previous + '"]');
+  if (keepOpen && next?.closest('details')) next.closest('details').open = true;
+  next?.focus({ preventScroll: true });
+});
+$('#content').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && event.target.dataset.filter === 'query') {
+    event.preventDefault();
+    event.target.dispatchEvent(new Event('change', {bubbles:true}));
+  }
+});
+$('#content').addEventListener('click', event => {
+  const target = event.target.closest('button');
+  if (!target) return;
+  if (Object.hasOwn(target.dataset, 'category')) {
+    filters.category = filters.category === target.dataset.category ? '' : target.dataset.category;
+    render();
+    $('#content').querySelector('[data-results]')?.scrollIntoView({block:'start'});
+  }
+  if (target.dataset.budget) openBudget(target.dataset.budget);
+  if (Object.hasOwn(target.dataset, 'plan')) openPlan(target.dataset.plan);
+  if (target.dataset.row) {
+    const row = rows.find(item => item.id === target.dataset.row);
+    if (row) openRow(row);
+  }
+});
+$('#sync').addEventListener('click', synchronize);
+async function start() {
+  try {
+    if (preview) {
+      sample();
+      $('#context').hidden = false;
+      $('#context').textContent = 'Aperçu v1 · données fictives';
+      $('#sync').hidden = true;
+    } else {
+      if (!privateToken()) {
+        $('#connect').hidden = false;
+        setStatus('Connecte cet appareil à ton dépôt privé pour afficher la comptabilité.');
+        return;
+      }
+      setStatus('Chargement du compte et des opérations…');
+      const [base, edits, data, bankFeeds] = await Promise.all([
+        file('compta-baseline.json'), file('compta-edits.json', true), file('data.json'), readFeeds()
+      ]);
+      if (base.value.format !== 'rivoli-compta-baseline-v1') throw new Error('L’historique bancaire est illisible.');
+      bankBaseline = base.value;
+      book = edits?.value || book;
+      thunes = data.value.moneyEntries || [];
+      feeds = bankFeeds;
+      $('#sync').disabled = false;
+    }
+    $('#workspace').hidden = false;
+    setStatus('');
+    refresh();
+  } catch (error) {
+    $('#connect').hidden = false;
+    setStatus(error.message);
+  }
+}
+start();
