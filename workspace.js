@@ -59,11 +59,11 @@
       });
   }
 
-  function taskEditor(project, draft) {
+  function taskEditor(project, draft, objective = false, legacyGoal) {
     edit('Nouvelle tâche',
       '<label class="edit-label">Titre (30 caractères maximum)<input name="title" title="30 caractères maximum" required></label>' +
       '<label class="edit-label">Commentaire facultatif<textarea name="comment" rows="5">' +
-      escape(draft?.text) + '</textarea></label>' +
+      escape(draft?.text || legacyGoal?.text) + '</textarea></label>' +
       '<label class="edit-label">Projet<select name="project">' + projectOptions(project?.id) + '</select></label>' +
       '<div class="form-row"><label class="edit-label">Points<input name="points" type="number" ' + (draft ? '' : 'value="1" ') + 'min="0" max="10" step=".5" required></label>' +
       '<label class="edit-label">Échéance<input name="deadline" type="date"></label></div>' +
@@ -77,52 +77,28 @@
           return false;
         }
         if (!rawPoints || !Number.isFinite(value) || value < 0 || value > 10 || !Number.isInteger(value * 2)) return false;
+        let created = false;
         app.updateWorkspace(data => {
+          if (legacyGoal && data.tasks.some(task => task.legacyGoalId === legacyGoal.id)) return false;
+          if (objective && app.workspaceObjectives().length >= 5) {
+            app.workspaceNotify('Les cinq places de cette semaine sont prises.');
+            return false;
+          }
           if (draft && !data.drafts?.some(item => item.id === draft.id && !item.archivedAt)) return false;
           const today = app.workspaceToday();
-          data.tasks.push({
+          const task = {
             id: id(), title, comment: fields.get('comment'), points: value, basePoints: value, pointsStartDate: today,
             createdAt: today, createdOrder: Date.now(), status: 'open', completedAt: null,
             projectId: fields.get('project') || null, deadline: fields.get('deadline') || null,
             programDate: fields.has('today') ? today : null, ...(draft ? { sourceDraftId: draft.id } : {})
-          });
+          };
+          if (legacyGoal) task.legacyGoalId = legacyGoal.id;
+          if (objective) app.workspacePinObjective(task);
+          data.tasks.push(task);
           if (draft) archive(data, draft.id);
+          created = true;
         });
-      });
-  }
-
-  function goalEditor(existing, week, project, carriedFrom) {
-    const data = app.workspaceData();
-    const available = data.tasks.filter(task => isOpen(task) || existing?.taskIds?.includes(task.id));
-    const checks = available.length ? '<fieldset><legend>Tâches liées</legend><div class="rivoli-task-options">' +
-      available.map(task => '<label class="rivoli-check"><input type="checkbox" name="task" value="' +
-      escape(task.id) + '"' + (existing?.taskIds?.includes(task.id) ? ' checked' : '') +
-      '> ' + escape(task.title) + '</label>').join('') + '</div></fieldset>' : '';
-    edit(carriedFrom ? 'Reporter l’objectif' : existing ? 'Modifier l’objectif' : 'Nouvel objectif',
-      '<label class="edit-label">Résultat à atteindre<input name="text" required maxlength="100" value="' +
-      escape(existing?.text) + '"></label><label class="edit-label">Projet<select name="project">' +
-      projectOptions(project?.id || existing?.projectId) + '</select></label>' + checks,
-      carriedFrom ? 'Reporter cette semaine' : 'Enregistrer', fields => {
-        const text = fields.get('text').trim();
-        if (!text) return false;
-        let saved = false;
-        app.updateWorkspace(next => {
-          const values = { text, projectId: fields.get('project') || null, taskIds: fields.getAll('task') };
-          if (existing && !carriedFrom) {
-            const goal = next.weeklyGoals.find(item => item.id === existing.id);
-            if (!goal || goal.week !== week) return false;
-            Object.assign(goal, values);
-          } else {
-            if (next.weeklyGoals.filter(goal => goal.week === week).length >= 5 ||
-                (carriedFrom && next.weeklyGoals.some(goal => goal.carriedFrom === carriedFrom))) {
-              app.workspaceNotify('Les cinq places sont prises ou cet objectif a déjà été reporté.');
-              return false;
-            }
-            next.weeklyGoals.push({ ...values, id: id(), week, done: false, ...(carriedFrom ? { carriedFrom } : {}) });
-          }
-          saved = true;
-        });
-        return saved;
+        return created;
       });
   }
 
@@ -161,38 +137,39 @@
   }
 
   function renderReview(data, week) {
-    const all = data.weeklyGoals;
-    const current = all.filter(goal => goal.week === week);
-    const achieved = current.filter(goal => goal.done).length;
-    const carried = new Set(all.map(goal => goal.carriedFrom).filter(Boolean));
-    const unresolved = all.filter(goal => goal.week < week && !goal.done && !goal.reviewDisposition && !carried.has(goal.id));
-    const byWeek = [...new Set(all.filter(goal => goal.week < week).map(goal => goal.week))].sort().reverse();
-    const past = byWeek.map(previous => {
-      const award = app.workspaceAward(previous);
-      return '<details><summary>Semaine du ' + day(previous) + ' · ' + points(award.total) + '</summary>' +
-        list(award.goals.map(goal => '<li>' + escape(goal.text) + '<br><small>' +
-          (goal.done ? '+3,5 pts' : carried.has(goal.id) ? 'Reporté' : goal.reviewDisposition ? 'Abandonné' : 'Non atteint') +
-          '</small></li>'), '') + (award.bonus ? '<p>Bonus de la semaine inclus · +17,5 pts</p>' : '') + '</details>';
-    }).join('');
-    root.innerHTML = '<header class="rivoli-page-heading"><div><p class="eyebrow">Historique</p><h1>Revue de semaine</h1></div>' +
-      button('Nouvel objectif', 'new-goal') + '</header><p class="rivoli-muted">+3,5 pts par résultat atteint. ' +
-      '+17,5 pts de bonus lorsque les cinq sont atteints. Les gains sont comptés à la fin de la semaine.</p>' +
-      '<div class="rivoli-work-grid"><section><h2>Cette semaine</h2><p>' + achieved + ' / ' + current.length +
-      ' atteints · ' + points(achieved * 3.5 + (achieved === 5 ? 17.5 : 0)) + ' provisoires</p>' +
-      list(current.map(goal => {
-        const project = projects().find(p => p.id === goal.projectId);
-        const linked = data.tasks.filter(task => goal.taskIds?.includes(task.id) && task.status !== 'deleted');
-        return '<li><strong>' + escape(goal.text) + '</strong><div class="rivoli-muted">' +
-          (project ? '<a href="' + projectUrl(project.id) + '">' + escape(project.name) + '</a> · ' : '') +
-          linked.filter(task => task.status === 'done').length + ' / ' + linked.length + ' tâches terminées</div>' +
-          '<div class="rivoli-actions">' + button(goal.done ? 'Rouvrir' : 'Marquer atteint', 'toggle-goal', goal.id) +
-          button('Modifier', 'edit-goal', goal.id) + button('Supprimer', 'delete-goal', goal.id) + '</div></li>';
-      }), 'Aucun engagement pour cette semaine.') + '</section><section><h2>Décisions de report</h2>' +
-      list(unresolved.map(goal => '<li>' + escape(goal.text) + '<br><small>Semaine du ' + day(goal.week) +
-        '</small><div class="rivoli-actions">' + button('Reporter ou reformuler', 'carry-goal', goal.id) +
-        button('Abandonner', 'drop-goal', goal.id) + '</div></li>'), 'Aucun objectif à arbitrer.') +
-      '<h2>Semaines précédentes</h2>' + (past || '<p class="rivoli-muted">Aucune semaine passée.</p>') +
-      '</section></div><div class="rivoli-actions"><a href="Points.html?lite=0#widget-journal">Journal</a>' +
+    const current = app.workspaceObjectives(week);
+    const achieved = current.filter(task => task.status === 'done').length;
+    const total = current.reduce((sum, task) => sum + Number(
+      task.status === 'done' ? task.creditedPoints ?? task.points : app.workspaceTaskPoints(task)
+    ), 0);
+    const available = data.tasks.filter(task => isOpen(task) && !current.includes(task));
+    const previous = [...new Set(data.tasks.filter(task => task.completedAt && task.objectivePeriods?.length)
+      .map(task => {
+        const date = new Date(task.completedAt + 'T12:00:00');
+        date.setDate(date.getDate() - (date.getDay() + 6) % 7);
+        return date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' +
+          String(date.getDate()).padStart(2,'0');
+      }).filter(value => value < week))].sort().reverse();
+    root.innerHTML = '<header class="rivoli-page-heading"><div><p class="eyebrow">Historique</p>' +
+      '<h1>Objectifs de la semaine</h1></div>' + button('Épingler une tâche', 'pick-objective') +
+      button('Nouvelle tâche objectif', 'new-objective') + '</header>' +
+      '<p>' + achieved + ' / ' + current.length + ' réalisées · ' + current.length +
+      ' / 5 places · Bonus ' + (current.length && achieved === current.length ? 'acquis ' : 'possible ') +
+      points(total) + '</p><p class="rivoli-muted">Chaque tâche rapporte ses points habituels. Si toutes sont réalisées cette semaine, Rivoli ajoute un bonus égal à leur total.</p>' +
+      list(current.map(task => '<li><button type="button" class="task-title-link" data-task-detail="' +
+        escape(task.id) + '">' + escape(task.title) + '</button> · ' +
+        points(task.status === 'done' ? task.creditedPoints ?? task.points : app.workspaceTaskPoints(task)) +
+        (task.status === 'done' ? ' · Réalisée' : '<div class="rivoli-actions">' +
+          button('Terminer', 'complete-task', task.id) + button('Retirer des objectifs', 'unpin-objective', task.id) +
+          button('Vers les Oubliettes', 'abandon-objective', task.id) + '</div>') + '</li>'),
+        available.length ? 'Épingle une tâche existante pour commencer.' : 'Crée une tâche objectif pour commencer.') +
+      '<h2>Bonus des semaines précédentes</h2>' + list(previous.map(value => '<li>Semaine du ' +
+        day(value) + ' · ' + points(app.workspaceObjectiveBonus(value)) + '</li>'), 'Aucun bonus passé.') +
+      (data.weeklyGoals.length ? '<details><summary>Anciens objectifs</summary>' + list(data.weeklyGoals.slice().reverse().map(goal =>
+        '<li>' + escape(goal.text) + ' · ' + day(goal.week) + (goal.done ? ' · Atteint' :
+        (data.tasks.some(task => task.legacyGoalId === goal.id) ? ' · Converti' :
+          ' ' + button('Convertir en tâche objectif', 'convert-objective', goal.id))) + '</li>'), '') + '</details>' : '') +
+      '<div class="rivoli-actions"><a href="Points.html?lite=0#widget-journal">Journal</a>' +
       '<a href="Points.html?lite=0#widget-routines">Routines</a><a href="#widget-history">Historique détaillé</a></div>';
   }
 
@@ -211,8 +188,7 @@
     const next = open.find(task => task.id === project.nextTaskId);
     const milestones = (project.milestones || []).slice().sort((a, b) => a.date.localeCompare(b.date));
     const nearest = milestones.find(item => !item.done);
-    const goals = data.weeklyGoals.filter(goal => goal.projectId === project.id)
-      .sort((a, b) => b.week.localeCompare(a.week));
+    const goals = app.workspaceObjectives(week).filter(task => task.projectId === project.id);
     root.innerHTML = '<a href="Points.html?page=projets">‹ Tous les projets</a>' +
       '<header class="rivoli-page-heading"><div><p class="eyebrow">Projet</p><h1>' + escape(project.name) +
       '</h1></div><div class="rivoli-actions">' + button('Modifier', 'edit-project', project.id) +
@@ -234,10 +210,9 @@
         button('Mettre dans Aujourd’hui', 'today-task', task.id) +
         button('Échéance ou créneau', 'schedule-task', task.id) + '</div>' : '') + '</li>'),
       'Aucune tâche dans ce projet.') +
-      '<div class="rivoli-page-heading"><h2>Objectifs liés</h2>' + button('Ajouter', 'new-goal', project.id) +
-      '</div>' + list(goals.map(goal => '<li>' + escape(goal.text) + '<br><small>' +
-        (goal.week === week ? 'Cette semaine' : 'Semaine du ' + day(goal.week)) +
-        (goal.done ? ' · Atteint' : '') + '</small></li>'), 'Aucun objectif lié.') +
+      '<div class="rivoli-page-heading"><h2>Objectifs liés</h2>' + button('Nouvelle tâche objectif', 'new-objective', project.id) +
+      '</div>' + list(goals.map(goal => '<li><button type="button" class="task-title-link" data-task-detail="' +
+        escape(goal.id) + '">' + escape(goal.title) + '</button><small>Cette semaine' + (goal.status === 'done' ? ' · Réalisée' : '') + '</small></li>'), 'Aucun objectif lié.') +
       '</section><section><div class="rivoli-page-heading"><h2>Jalons</h2>' +
       button('Ajouter', 'new-milestone', project.id) + '</div>' +
       list(milestones.map(item => '<li>' + escape(item.title) + ' · ' + day(item.date) + '<div class="rivoli-actions">' +
@@ -259,14 +234,14 @@
     if (historyPage) renderReview(data, week);
     else if (projectsPage) renderProjects(data, week);
     else {
-      const goals = data.weeklyGoals.filter(goal => goal.week === week);
-      const next = goals.find(goal => !goal.done);
+      const goals = app.workspaceObjectives(week);
+      const next = goals.find(isOpen);
       const pending = drafts().filter(draft => !draft.archivedAt).length;
       root.innerHTML = '<div class="rivoli-page-heading"><h2>Aujourd’hui</h2><div class="rivoli-actions">' +
         '<a href="#widget-program">Tâches du jour</a><a href="Compta.html">Compta</a>' +
         button('Brouillons' + (pending ? ' · ' + pending : ''), 'inbox') + '</div></div>' +
         '<p><a href="Points.html?page=historique">Objectifs de la semaine</a> · ' +
-        (next ? escape(next.text) : goals.length ? 'Tous atteints' : 'À définir') + '</p>';
+        (next ? escape(next.title) : goals.length ? 'Tous atteints' : 'À définir') + '</p>';
     }
     const focused = document.documentElement.classList.contains('rivoli-focus');
     const focusButton = root.querySelector('[data-work="focus"]');
@@ -319,25 +294,41 @@
     'new-project': () => projectEditor(),
     'edit-project': ({ project }) => project && projectEditor(project),
     'new-task': ({ project }) => taskEditor(project),
-    'new-goal': ({ project, week }) => goalEditor(null, week, project),
-    'edit-goal': ({ goal, week }) => goal?.week === week && goalEditor(goal, week),
-    'carry-goal': ({ goal, week }) => goal && goalEditor(goal, week, null, goal.id),
-    'toggle-goal': ({ key, week }) => app.updateWorkspace(data => {
-      const current = data.weeklyGoals.find(goal => goal.id === key && goal.week === week);
-      if (!current) return false;
-      current.done = !current.done;
+    'new-objective': ({ project }) => taskEditor(project, null, true),
+    'convert-objective': ({ goal }) => goal && taskEditor(null, null, true, goal),
+    'pick-objective': () => {
+      const current = app.workspaceObjectives();
+      const available = app.workspaceData().tasks.filter(task => isOpen(task) && !current.includes(task));
+      if (current.length >= 5 || !available.length) {
+        app.workspaceNotify(current.length >= 5 ? 'Les cinq places sont prises.' : 'Aucune tâche à épingler.');
+        return;
+      }
+      edit('Épingler une tâche', '<label class="edit-label">Tâche<select name="task" required>' +
+        available.map(task => '<option value="' + escape(task.id) + '">' + escape(task.title) + '</option>').join('') +
+        '</select></label>', 'Épingler', fields => {
+          let pinned = false;
+          app.updateWorkspace(data => {
+            const task = data.tasks.find(task => task.id === fields.get('task'));
+            if (!task || !app.workspacePinObjective(task)) return false;
+            pinned = true;
+          });
+          return pinned;
+        });
+    },
+    'unpin-objective': ({ task }) => app.updateWorkspace(() => {
+      if (!task || !isOpen(task)) return false;
+      app.workspaceUnpinObjective(task);
     }),
-    'delete-goal': ({ key, week }) => {
-      if (!confirm('Supprimer cet objectif de cette semaine ?')) return;
-      app.updateWorkspace(data => {
-        data.weeklyGoals = data.weeklyGoals.filter(goal => goal.id !== key || goal.week !== week);
+    'abandon-objective': ({ task }) => {
+      if (!task || !isOpen(task) || !confirm('Envoyer cette tâche aux Oubliettes ?')) return;
+      app.updateWorkspace(() => {
+        app.workspaceUnpinObjective(task);
+        task.status = 'abandoned';
+        task.abandonedAt = app.workspaceToday();
+        task.programDate = null;
+        task.scheduledAt = null;
       });
     },
-    'drop-goal': ({ key, week }) => app.updateWorkspace(data => {
-      const past = data.weeklyGoals.find(goal => goal.id === key && goal.week < week && !goal.done);
-      if (!past) return false;
-      past.reviewDisposition = 'abandoned';
-    }),
     'new-milestone': ({ project }) => project && addProjectItem(project, 'milestone'),
     'new-project-note': ({ project }) => project && addProjectItem(project, 'note'),
     'toggle-milestone': ({ key }) => app.updateWorkspace(data => {

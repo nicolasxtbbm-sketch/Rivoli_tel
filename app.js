@@ -76,7 +76,27 @@
   function unassignedTasks(){return data.tasks.filter(t=>t.status==='open'&&!taskDate(t)).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.createdOrder-b.createdOrder);}
   function board(){return data.tasks.filter(taskOnBoard).sort((a,b)=>{const ad=taskDate(a),bd=taskDate(b);if(!ad&&!bd)return a.createdAt.localeCompare(b.createdAt)||a.createdOrder-b.createdOrder;if(!ad)return -1;if(!bd)return 1;const dayNumber=d=>Math.round((new Date(d+'T12:00:00')-new Date(today()+'T12:00:00'))/86400000),delta=Math.abs(dayNumber(ad))-Math.abs(dayNumber(bd));return delta||ad.localeCompare(bd)||a.createdOrder-b.createdOrder;});}
   function weeklyGoalAward(week){if(week>=weekKey())return {pointsPerDay:0,completed:0,total:0,bonus:false,goals:[]};const goals=data.weeklyGoals.filter(g=>g.week===week),completed=goals.filter(g=>g.done).length,bonus=goals.length===5&&completed===5;return {pointsPerDay:completed*.5+(bonus?2.5:0),completed,total:completed*3.5+(bonus?17.5:0),bonus,goals};}
-  function weeklyGoalPoints(day){const week=shift(day,-((new Date(day+'T12:00:00').getDay()+6)%7));return weeklyGoalAward(week).pointsPerDay;}
+  function weeklyObjectives(week=weekKey()){
+    const end=shift(week,7);
+    return data.tasks.filter(task =>
+      task.objectivePeriods?.some(period=>period.from<=week&&(!period.until||period.until>week)) &&
+      (!task.completedAt||task.completedAt>=week));
+  }
+  function objectiveBonus(week){
+    const tasks=weeklyObjectives(week),end=shift(week,7);
+    if(!tasks.length||!tasks.every(task=>task.completedAt>=week&&task.completedAt<end))return 0;
+    return tasks.reduce((sum,task)=>sum+Number(task.creditedPoints??task.points),0);
+  }
+  function unpinObjective(task){
+    const period=task.objectivePeriods?.at(-1);
+    if(period&&!period.until)period.until=weekKey();
+  }
+  function pinObjective(task){
+    if(!taskOnBoard(task)||weeklyObjectives().length>=5)return false;
+    (task.objectivePeriods ||= []).push({from:weekKey()});
+    return true;
+  }
+  function weeklyGoalPoints(day){const week=shift(day,-((new Date(day+'T12:00:00').getDay()+6)%7));return weeklyGoalAward(week).pointsPerDay+(day===shift(week,6)?objectiveBonus(week):0);}
   function pointsByKind(day){return {routine:data.routineCompletions.filter(c=>c.date===day).reduce((a,c)=>a+Number(c.points),0),task:data.tasks.filter(t=>t.status==='done'&&t.completedAt===day).reduce((a,t)=>a+Number(t.creditedPoints??t.points),0),contact:(data.contactInteractions||[]).filter(i=>i.date===day).reduce((a,i)=>a+Number(i.points),0),money:data.moneyEntries.filter(m=>m.date===day&&(m.type||'income')==='income').reduce((a,m)=>a+Number(m.points),0),goals:weeklyGoalPoints(day)};}
   function pointsOn(day){const p=pointsByKind(day);return p.routine+p.task+p.contact+p.money+p.goals;}
   function render(){if(syncContactTasks())persistData();renderHero();renderChart();renderProgram();renderTasks();renderGoogleCalendar();renderRoutines();renderLog();renderCalendar();renderMoneyLedger();renderGraveyard();renderRolodex();renderJournal();window.dispatchEvent(new Event('rivoli:render'));$('#restore-pre-migration').classList.toggle('hidden',!localStorage.getItem(BACKUP));$('#restore-pre-auto-backup').classList.toggle('hidden',!localStorage.getItem(PRE_AUTO_RESTORE));requestAnimationFrame(()=>{syncJournalHeight();drawCalendarTaskLinks();});}
@@ -142,13 +162,14 @@
     const dates=new Set(),tasksByDate=new Map();
     data.tasks.filter(t=>t.status==='done').forEach(t=>{dates.add(t.completedAt);if(!tasksByDate.has(t.completedAt))tasksByDate.set(t.completedAt,[]);tasksByDate.get(t.completedAt).push(t);});
     data.moneyEntries.forEach(m=>dates.add(m.date));data.routineCompletions.forEach(c=>dates.add(c.date));(data.contactInteractions||[]).forEach(i=>dates.add(i.date));
+    data.tasks.forEach(task=>{if(task.objectivePeriods?.length&&task.completedAt){const d=new Date(task.completedAt+'T12:00:00');dates.add(shift(task.completedAt,6-((d.getDay()+6)%7)));}});
     data.weeklyGoals.forEach(g=>{const award=weeklyGoalAward(g.week);if(award.pointsPerDay>0)for(let i=0;i<7;i++)dates.add(shift(g.week,i));});
     const groups=[...dates].sort((a,b)=>b.localeCompare(a)).map(date=>({date,tasks:tasksByDate.get(date)||[],routines:data.routineCompletions.filter(c=>c.date===date),money:data.moneyEntries.filter(m=>m.date===date),interactions:(data.contactInteractions||[]).filter(i=>i.date===date)}));
     const pages=[];let page=[],used=0;for(const group of groups){const cost=3+group.tasks.length;if(page.length&&used+cost>36){pages.push(page);page=[];used=0;}page.push(group);used+=cost;}if(page.length||!pages.length)pages.push(page);historyPage=Math.min(historyPage,pages.length-1);const shown=pages[historyPage];
     $('#history-page-label').textContent=groups.length?(historyPage+1)+' / '+pages.length+' · '+groups.length+' jours':'';$('#history-newer').classList.toggle('hidden',historyPage===0);$('#history-older').classList.toggle('hidden',historyPage>=pages.length-1);$('#log-empty').classList.toggle('hidden',!shown.length);
     const cards=shown.map(group=>{const noRoutine=!group.routines.length,incomes=group.money.filter(m=>(m.type||'income')==='income'),incomePoints=incomes.reduce((sum,m)=>sum+Number(m.points),0),incomeTotal=moneyFromCents(incomes.reduce((sum,m)=>sum+moneyCents(m.amount),0)),netMoney=moneyFromCents(group.money.reduce((sum,m)=>sum+signedMoneyCents(m),0)),routinePoints=group.routines.reduce((sum,c)=>sum+Number(c.points),0),taskPoints=group.tasks.reduce((sum,t)=>sum+Number(t.creditedPoints??t.points),0),interactionPoints=group.interactions.reduce((sum,i)=>sum+Number(i.points),0),goalPoints=weeklyGoalPoints(group.date),dayPoints=routinePoints+incomePoints+taskPoints+interactionPoints+goalPoints;
       const pills=group.routines.map(c=>{const r=data.routines.find(x=>x.id===c.routineId),color=r?.color||c.color||'#315bd6',title=r?.title||c.title,level=(r?.states?.length>2||c.stateLabel&&c.stateLabel!=='Fait')?' · '+esc(c.stateLabel):'';return '<span class="routine-pill" style="--routine-color:'+color+'"><i></i><span>'+esc(title)+level+'</span><b>+'+fmt(c.points)+'</b><button class="log-delete" data-delete-completion="'+esc(c.id)+'" aria-label="Retirer '+esc(title)+'">×</button></span>';}).join('');
-      const awardWeek=shift(group.date,-((new Date(group.date+'T12:00:00').getDay()+6)%7)),award=weeklyGoalAward(awardWeek),goalPill=goalPoints?'<span class="weekly-goal-points" title="Objectifs hebdomadaires répartis sur les 7 jours">Objectifs +'+fmt(award.completed*.5)+(award.bonus?' · bonus +2,5':'')+' pts</span>':'',moneyPointPill=incomes.length?'<span class="history-money-points"><i>€</i><b>+'+moneyText(incomeTotal)+' · +'+fmt(incomePoints)+' pt'+(incomePoints===1?'':'s')+'</b></span>':'',moneyNet=group.money.length?'<span class="history-money-net '+(netMoney>0?'positive':netMoney<0?'negative':'neutral')+'">'+signedMoneyText(netMoney)+'</span>':'';
+      const awardWeek=shift(group.date,-((new Date(group.date+'T12:00:00').getDay()+6)%7)),goalPill=goalPoints?'<span class="weekly-goal-points">'+(group.date===shift(awardWeek,6)&&objectiveBonus(awardWeek)?'Bonus objectifs':'Objectifs')+' +'+fmt(goalPoints)+' pts</span>':'',moneyPointPill=incomes.length?'<span class="history-money-points"><i>€</i><b>+'+moneyText(incomeTotal)+' · +'+fmt(incomePoints)+' pt'+(incomePoints===1?'':'s')+'</b></span>':'',moneyNet=group.money.length?'<span class="history-money-net '+(netMoney>0?'positive':netMoney<0?'negative':'neutral')+'">'+signedMoneyText(netMoney)+'</span>':'';
       const meetPhotos=group.interactions.filter(i=>i.type==='meet').map(i=>{const c=data.contacts.find(x=>x.id===i.contactId),name=c?.name||i.contactName||'Contact';return '<span class="history-contact-photo" title="Rencontre avec '+esc(name)+'">'+(c?.photo?'<img src="'+esc(c.photo)+'" alt="'+esc(name)+'">':'<i>'+esc(name.slice(0,1))+'</i>')+'</span>';}).join(''),contactPills=group.interactions.filter(i=>i.type!=='meet').map(i=>'<span class="contact-point-pill" title="'+(i.type==='message'?'Message':'Appel')+' avec '+esc(i.contactName)+'">'+(i.type==='message'?'💬':'☎')+' '+esc(i.contactName)+' +'+fmt(i.points)+'</span>').join('');
       const date=dateText(group.date,{day:'numeric',month:'short',year:'numeric'}),routineCard='<article class="log-row routine-log routine-day-entry history-entry '+(noRoutine?'no-routines':'')+'" data-history-date="'+group.date+'"><div class="routine-day-heading"><strong class="history-entry-date">'+date+'</strong><span class="routine-day-title">Routines</span><span class="points-badge">+'+fmt(dayPoints)+' pts</span>'+moneyNet+(noRoutine?'<span class="no-routine-mark" aria-label="Aucune routine validée"></span>':'')+'</div>'+(pills||moneyPointPill||goalPill||meetPhotos||contactPills?'<div class="routine-pills">'+pills+meetPhotos+contactPills+moneyPointPill+goalPill+'</div>':'')+'</article>';
       const taskCards=group.tasks.map(t=>'<article class="log-row task-log history-entry" data-history-date="'+group.date+'"><div class="row-main">'+taskTitleButton(t,'row-title')+'</div><span class="points-badge">+'+fmt(Number(t.creditedPoints??t.points))+'</span></article>').join('');return routineCard+taskCards;
@@ -180,6 +201,10 @@
     $('#task-detail-date').textContent = dateText(task.createdAt, { day: 'numeric', month: 'long', year: 'numeric' });
     $('#task-detail-points').textContent = fmt(task.status === 'done' ? task.creditedPoints ?? task.points : currentPoints(task));
     $('#task-detail-comment').textContent = task.comment?.trim() ? task.comment : 'Aucun commentaire';
+    const pin=$('#task-detail-objective');
+    pin.hidden=!taskOnBoard(task);
+    const pinned=weeklyObjectives().includes(task);
+    pin.textContent=pinned?'Retirer des objectifs':'Épingler comme objectif';
     $('#task-detail-dialog').showModal();
   }
 
@@ -199,6 +224,14 @@
     if (!trigger) return;
     const task = data.tasks.find(item => item.id === trigger.dataset.taskDetail);
     if (task) showTaskDetails(task);
+  });
+  $('#task-detail-objective').addEventListener('click',()=>{
+    const task=data.tasks.find(item=>item.id===activeTask);
+    if(!task||!taskOnBoard(task))return;
+    if(weeklyObjectives().includes(task))unpinObjective(task);
+    else if(!pinObjective(task)){notify('Les cinq places de cette semaine sont prises.');return;}
+    save();
+    $('#task-detail-dialog').close();
   });
   $('#task-detail-edit').addEventListener('click', () => {
     const task = data.tasks.find(item => item.id === activeTask);
@@ -255,9 +288,9 @@
   $('#journal-backfill-button').addEventListener('click',()=>{const now=new Date(),prior=new Date(now.getTime()-60*60*1000);backfillDate.max=today();backfillDate.value=today();backfillTime.max=new Date().toTimeString().slice(0,5);backfillTime.value=`${String(prior.getHours()).padStart(2,'0')}:${String(prior.getMinutes()).padStart(2,'0')}`;$('#journal-backfill-text').value='';$('#journal-backfill-dialog').showModal();});
   $('#journal-backfill-cancel').addEventListener('click',()=>$('#journal-backfill-dialog').close());
   $('#journal-backfill-save').addEventListener('click',()=>{const day=backfillDate.value,time=backfillTime.value,text=$('#journal-backfill-text').value.trimEnd();if(!validDate(day)||day>today()||!time||!text.trim()){notify('Indique une date passée, une heure et le texte de la note.');return;}const createdAt=new Date(`${day}T${time}:00`).getTime();if(!Number.isFinite(createdAt)||createdAt>Date.now()){notify('Cette date et cette heure sont dans le futur.');return;}const note={id:uid(),text,day,createdAt:new Date(createdAt).toISOString(),timeLabel:''};data.journalNotes.push(note);data.journalNotes.sort((a,b)=>a.day.localeCompare(b.day)||a.createdAt.localeCompare(b.createdAt));save();$('#journal-backfill-dialog').close();requestAnimationFrame(()=>{const entry=$(`[data-note-id="${CSS.escape(note.id)}"]`);entry?.scrollIntoView({block:'center'});});notify('Note ajoutée à la date choisie.');});
-  $('#task-list').addEventListener('click',e=>{const row=e.target.closest('.task-row');if(!row)return;const t=data.tasks.find(x=>x.id===row.dataset.id);if(!t)return;if(e.target.closest('.task-more-button')){row.querySelector('.row-actions').classList.toggle('open');row.querySelector('.task-plan-menu').classList.add('hidden');return;}if(e.target.closest('[data-action="plan-menu"]')){const menu=row.querySelector('.task-plan-menu');menu.classList.toggle('hidden');row.querySelector('.row-actions').classList.remove('open');return;}if(e.target.closest('[data-plan-program]')){t.status='open';t.scheduledAt=null;t.programDate=today();save();notify('Ajoutée à l’ordre du jour et au To-do');return;}if(e.target.closest('[data-plan-submit]')){const d=row.querySelector('[data-plan-date]').value;if(!validDate(d)){notify('Choisissez une date valide.');return;}t.basePoints=currentPoints(t);t.frozenPoints=t.basePoints;t.points=t.basePoints;t.pointsStartDate=d;t.status='scheduled';t.scheduledAt=d;t.programDate=null;save();notify(d===today()?'Prévue au programme et au To-do aujourd’hui':'Tâche ajoutée au calendrier');return;}const a=e.target.closest('[data-action]')?.dataset.action;if(!a)return;if(a==='complete'){openCompletion(t);return;}if(a==='edit')openTaskEditor(t);if(a==='abandon'&&confirm(`Abandonner « ${t.title} » ?`)){t.basePoints=currentPoints(t);t.points=t.basePoints;t.pointsStartDate=today();t.status='abandoned';t.abandonedAt=today();t.programDate=null;t.scheduledAt=null;save();}});
+  $('#task-list').addEventListener('click',e=>{const row=e.target.closest('.task-row');if(!row)return;const t=data.tasks.find(x=>x.id===row.dataset.id);if(!t)return;if(e.target.closest('.task-more-button')){row.querySelector('.row-actions').classList.toggle('open');row.querySelector('.task-plan-menu').classList.add('hidden');return;}if(e.target.closest('[data-action="plan-menu"]')){const menu=row.querySelector('.task-plan-menu');menu.classList.toggle('hidden');row.querySelector('.row-actions').classList.remove('open');return;}if(e.target.closest('[data-plan-program]')){t.status='open';t.scheduledAt=null;t.programDate=today();save();notify('Ajoutée à l’ordre du jour et au To-do');return;}if(e.target.closest('[data-plan-submit]')){const d=row.querySelector('[data-plan-date]').value;if(!validDate(d)){notify('Choisissez une date valide.');return;}t.basePoints=currentPoints(t);t.frozenPoints=t.basePoints;t.points=t.basePoints;t.pointsStartDate=d;t.status='scheduled';t.scheduledAt=d;t.programDate=null;save();notify(d===today()?'Prévue au programme et au To-do aujourd’hui':'Tâche ajoutée au calendrier');return;}const a=e.target.closest('[data-action]')?.dataset.action;if(!a)return;if(a==='complete'){openCompletion(t);return;}if(a==='edit')openTaskEditor(t);if(a==='abandon'&&confirm(`Abandonner « ${t.title} » ?`)){t.basePoints=currentPoints(t);t.points=t.basePoints;t.pointsStartDate=today();unpinObjective(t);t.status='abandoned';t.abandonedAt=today();t.programDate=null;t.scheduledAt=null;save();}});
   $('#task-list').addEventListener('wheel',e=>{if(!e.deltaY)return;const list=e.currentTarget,columns=[...list.querySelectorAll('.task-plan-wrap,.row-menu')].map(el=>el.getBoundingClientRect());const inControlColumn=columns.some(r=>e.clientX>=r.left-5&&e.clientX<=r.right+5);if(inControlColumn)return;e.preventDefault();const factor=e.deltaMode===1?16:e.deltaMode===2?window.innerHeight:1;window.scrollBy(0,e.deltaY*factor);},{passive:false});
-  $('#confirm-completion').addEventListener('click',()=>{const t=data.tasks.find(x=>x.id===activeTask),d=$('#completed-date').value;if(!t||!validDate(d)||d>today()){notify('Choisissez une date passée ou la date du jour.');return;}t.status='done';t.completedAt=d;t.creditedPoints=currentPoints(t,d);if(t.contactId){const c=data.contacts.find(x=>x.id===t.contactId);if(c)c.lastTalkDate=d;}save();$('#date-dialog').close();notify(`${fmt(t.creditedPoints)} point${t.creditedPoints===1?'':'s'} gagné${t.creditedPoints===1?'':'s'} !`);activeTask=null;});
+  $('#confirm-completion').addEventListener('click',()=>{const t=data.tasks.find(x=>x.id===activeTask),d=$('#completed-date').value;if(!t||!validDate(d)||d>today()){notify('Choisissez une date passée ou la date du jour.');return;}const pin=t.objectivePeriods?.at(-1);if(pin&&!pin.until&&d<pin.from){notify('Choisissez une date depuis l’épinglage de cette tâche.');return;}t.status='done';t.completedAt=d;t.creditedPoints=currentPoints(t,d);if(t.contactId){const c=data.contacts.find(x=>x.id===t.contactId);if(c)c.lastTalkDate=d;}save();$('#date-dialog').close();notify(`${fmt(t.creditedPoints)} point${t.creditedPoints===1?'':'s'} gagné${t.creditedPoints===1?'':'s'} !`);activeTask=null;});
   $('#completion-days').addEventListener('click',e=>{const b=e.target.closest('[data-completion-date]');if(b){$('#completed-date').value=b.dataset.completionDate;}});$('#cancel-completion').addEventListener('click',()=>$('#date-dialog').close());
   $('#save-edit').addEventListener('click',()=>{const t=data.tasks.find(x=>x.id===activeTask),title=$('#edit-title').value.trim(),p=Number($('#edit-points').value);if(!t)return;if(!taskTitleValid(title)){notify('Le titre doit contenir 1 à 30 caractères.');return;}if(t.status!=='done'&&!half(p)){notify('Vérifiez les points (demi-points de 0 à 10).');return;}t.title=title;t.comment=$('#edit-comment').value;if(t.status!=='done'&&p!==currentPoints(t)){t.basePoints=p;t.frozenPoints=p;t.points=p;t.pointsStartDate=today();}save();$('#edit-dialog').close();});$('#cancel-edit').addEventListener('click',()=>$('#edit-dialog').close());
   $('#save-schedule').addEventListener('click',()=>{const t=data.tasks.find(x=>x.id===scheduleTask),d=$('#scheduled-date').value;if(!t||!validDate(d)){notify('Choisissez une date valide.');return;}t.basePoints=currentPoints(t);t.frozenPoints=t.basePoints;t.points=t.basePoints;t.pointsStartDate=d;t.status='scheduled';t.scheduledAt=d;save();$('#schedule-dialog').close();scheduleTask=null;notify('Tâche ajoutée au calendrier');});$('#cancel-schedule').addEventListener('click',()=>$('#schedule-dialog').close());
@@ -308,6 +341,11 @@
     workspaceData:()=>data,
     updateWorkspace(change){if(change(data)!==false)save();},
     workspaceWeek:weekKey,
+    workspaceObjectives:weeklyObjectives,
+    workspaceObjectiveBonus:objectiveBonus,
+    workspacePinObjective:pinObjective,
+    workspaceUnpinObjective:unpinObjective,
+    workspaceTaskPoints:currentPoints,
     workspaceAward:weeklyGoalAward,
     workspaceToday:today,
     workspaceTaskTitleValid:taskTitleValid,

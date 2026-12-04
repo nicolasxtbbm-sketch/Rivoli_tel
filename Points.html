@@ -123,7 +123,7 @@
     </dl>
     <h3>Commentaire</h3>
     <p id="task-detail-comment" class="rivoli-pre"></p>
-    <div class="modal-actions"><button type="button" class="secondary-button" id="task-detail-edit">Modifier la tâche</button></div>
+    <div class="modal-actions"><button type="button" class="secondary-button" id="task-detail-edit">Modifier la tâche</button><button type="button" class="secondary-button" id="task-detail-objective">Épingler comme objectif</button></div>
   </dialog>
   <dialog id="edit-dialog" class="modal"><form method="dialog"><button class="modal-close" aria-label="Fermer">×</button></form><p class="eyebrow">MODIFIER</p><h2>Votre tâche</h2><label class="edit-label">Intitulé<input id="edit-title" type="text" title="30 caractères maximum"></label><label class="edit-label">Commentaire facultatif<textarea id="edit-comment" rows="5"></textarea></label><label class="edit-label">Points<input id="edit-points" type="number" min="0" max="10" step="0.5"></label><div class="modal-actions"><button id="cancel-edit" class="secondary-button">Annuler</button><button id="save-edit" class="primary-button">Enregistrer</button></div></dialog>
   <dialog id="contact-dialog" class="modal"><form method="dialog"><button class="modal-close" aria-label="Fermer">×</button></form><p class="eyebrow">ROLODEX</p><h2 id="contact-dialog-title">Ajouter un contact</h2><label class="edit-label">Nom<input id="contact-name" type="text" maxlength="80" required></label><div class="edit-label">Photo<div id="contact-photo-dropzone" class="contact-photo-dropzone" role="button" tabindex="0" aria-label="Choisir ou déposer une photo"><img id="contact-photo-preview" alt="Aperçu de la photo du contact" hidden><span id="contact-photo-prompt">Déposer une image ici ou cliquer pour choisir</span><input id="contact-photo-file" type="file" accept="image/*" hidden></div><button id="remove-contact-photo" class="text-button contact-photo-remove" type="button">Retirer la photo</button></div><label class="edit-label">Canal de contact<select id="contact-channel"><option value="whatsapp">WhatsApp</option><option value="beeper">Beeper / lien direct</option></select></label><label class="edit-label" id="contact-target-label">Numéro WhatsApp avec indicatif pays<input id="contact-target" type="text" maxlength="300" autocomplete="off" placeholder="+33 6 12 34 56 78"></label><label class="edit-label">Numéro pour les appels<input id="contact-phone" type="tel" autocomplete="tel" placeholder="+33…"></label><p id="contact-target-hint" class="modal-footnote">Le numéro sert à ouvrir directement la conversation WhatsApp.</p><label class="edit-label">Notes<textarea id="contact-notes" rows="4" maxlength="1000" placeholder="Informations utiles sur cette personne"></textarea></label><label class="edit-label">Dernière conversation<input id="contact-last-talk" type="date" required></label><label class="edit-label">Fréquence de rappel (jours)<input id="contact-frequency" type="number" min="1" max="3650" step="1" value="14" required></label><div class="modal-actions"><button id="cancel-contact" class="secondary-button" type="button">Annuler</button><button id="save-contact" class="primary-button" type="button">Enregistrer</button></div></dialog>
@@ -151,8 +151,8 @@
     <form method="dialog"><button class="modal-close" aria-label="Fermer">×</button></form>
     <div id="rivoli-editor"></div>
   </dialog>
-  <script src="app.js?v=taches-1"></script>
-  <script src="workspace.js?v=2"></script>
+  <script src="app.js?v=objectifs-1"></script>
+  <script src="workspace.js?v=3"></script>
   <script src="github-data.js?v=refonte-1"></script>
 </body>
 </html>
