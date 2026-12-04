@@ -61,21 +61,27 @@
 
   function taskEditor(project, draft) {
     edit('Nouvelle tâche',
-      '<label class="edit-label">Intitulé<input name="title" value="' +
-      escape(draft?.text.trim().split('\n')[0].slice(0, 100)) + '" required maxlength="100"></label>' +
+      '<label class="edit-label">Titre (30 caractères maximum)<input name="title" title="30 caractères maximum" required></label>' +
+      '<label class="edit-label">Commentaire facultatif<textarea name="comment" rows="5">' +
+      escape(draft?.text) + '</textarea></label>' +
       '<label class="edit-label">Projet<select name="project">' + projectOptions(project?.id) + '</select></label>' +
-      '<div class="form-row"><label class="edit-label">Points<input name="points" type="number" value="1" min="0" max="10" step=".5" required></label>' +
+      '<div class="form-row"><label class="edit-label">Points<input name="points" type="number" ' + (draft ? '' : 'value="1" ') + 'min="0" max="10" step=".5" required></label>' +
       '<label class="edit-label">Échéance<input name="deadline" type="date"></label></div>' +
       '<label class="rivoli-check"><input name="today" type="checkbox"> Mettre dans Aujourd’hui</label>',
       'Créer la tâche', fields => {
         const title = fields.get('title').trim();
-        const value = Number(fields.get('points'));
-        if (!title || !Number.isFinite(value) || value < 0 || value > 10 || !Number.isInteger(value * 2)) return false;
+        const rawPoints = fields.get('points');
+        const value = Number(rawPoints);
+        if (!app.workspaceTaskTitleValid(title)) {
+          app.workspaceNotify('Le titre doit contenir 1 à 30 caractères.');
+          return false;
+        }
+        if (!rawPoints || !Number.isFinite(value) || value < 0 || value > 10 || !Number.isInteger(value * 2)) return false;
         app.updateWorkspace(data => {
           if (draft && !data.drafts?.some(item => item.id === draft.id && !item.archivedAt)) return false;
           const today = app.workspaceToday();
           data.tasks.push({
-            id: id(), title, points: value, basePoints: value, pointsStartDate: today,
+            id: id(), title, comment: fields.get('comment'), points: value, basePoints: value, pointsStartDate: today,
             createdAt: today, createdOrder: Date.now(), status: 'open', completedAt: null,
             projectId: fields.get('project') || null, deadline: fields.get('deadline') || null,
             programDate: fields.has('today') ? today : null, ...(draft ? { sourceDraftId: draft.id } : {})
@@ -217,7 +223,8 @@
       (nearest ? escape(nearest.title) + ' · ' + day(nearest.date) : 'Aucun jalon prévu') + '</strong></div></div>' +
       '<div class="rivoli-work-grid"><section><div class="rivoli-page-heading"><h2>Tâches</h2>' +
       button('Ajouter', 'new-task', project.id) + '</div>' +
-      list(tasks.map(task => '<li><strong>' + escape(task.title) + '</strong><div class="rivoli-muted">' +
+      list(tasks.map(task => '<li><button type="button" class="task-title-link" data-task-detail="' + escape(task.id) + '">' +
+        escape(task.title) + '</button><div class="rivoli-muted">' +
         points(task.status === 'done' ? task.creditedPoints : task.frozenPoints ?? task.basePoints ?? task.points) +
         (task.deadline ? ' · Échéance ' + day(task.deadline) : '') +
         ((task.scheduledAt || task.programDate) ? ' · Prévue le ' + day(task.scheduledAt || task.programDate) : '') +
