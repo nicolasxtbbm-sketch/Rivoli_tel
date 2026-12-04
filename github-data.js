@@ -21,7 +21,14 @@
   const setStatus = message => {
     status.textContent = message;
     const badge = $('#github-save-status');
-    if (badge) badge.textContent = message;
+    if (badge) {
+      const ready = /^(Données chargées|Enregistré)/.test(message);
+      const busy = /^(Chargement|Enregistrement|Reprise)/.test(message);
+      badge.textContent = ready ? '✓' : busy ? '⌛' : '!';
+      badge.dataset.state = ready ? 'ready' : busy ? 'busy' : 'error';
+      badge.title = message;
+      badge.setAttribute('aria-label', message);
+    }
   };
   const publishLocal = document.createElement('button');
   publishLocal.type = 'button';
@@ -185,7 +192,7 @@
       publishLocal.disabled = false;
     }
   });
-  function queueSave() { clearTimeout(timer); timer = setTimeout(save, 1200); }
+  function queueSave() { setStatus('Enregistrement en attente…'); clearTimeout(timer); timer = setTimeout(save, 1200); }
   function connect() {
     if (loading || saving || publishLocal.disabled) return;
     const token = $('#github-token').value.trim();
@@ -204,9 +211,8 @@
     main.inert = true;
     setStatus('Jeton oublié sur cet appareil.');
   });
-  $('#drive-import-button').textContent = 'Données GitHub';
+  $('#drive-import-button').textContent = 'GitHub';
   $('#drive-import-button').addEventListener('click', () => { showSettings(); });
-  $('#drive-export-button').textContent = '↻';
   $('#drive-export-button').title = 'Recharger depuis GitHub';
   $('#drive-export-button').addEventListener('click', () => {
     if (loaded && JSON.stringify(window.EnAvantApp.getData()) !== baseline && !confirm('Des changements locaux ne sont pas encore enregistrés. Les abandonner et recharger GitHub ?')) return;

@@ -19,7 +19,7 @@
   <link rel="icon" href="en-avant-logo.png" type="image/png">
   <link rel="apple-touch-icon" href="en-avant-logo.png">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="sections.css?v=5">
+  <link rel="stylesheet" href="sections.css?v=6">
   <title>Rivoli</title>
 </head>
 <body>
@@ -29,8 +29,11 @@
       <div class="cover-shade"></div>
       <h1 class="cover-motto">DON'T PANIC</h1>
       <header class="topbar">
-        <a class="brand" href="#top" aria-label="Rivoli, accueil"><img src="en-avant-logo.png" alt="" class="brand-logo"><span>Rivoli</span></a>
-        <div class="topbar-actions"><span class="today-points"><span>Relevé de situation</span><strong id="today-score">0</strong><small>pts</small></span><div class="topbar-tools"><span id="github-save-status" class="data-save-status" role="status">Connexion GitHub…</span><a id="version-link" class="version-link" href="./Points.html?lite=1">Lite</a><button id="drive-import-button" class="data-transfer-button" type="button" aria-label="Réglages GitHub" title="Données GitHub">Données GitHub</button><button id="drive-export-button" class="data-transfer-button" type="button" aria-label="Recharger depuis GitHub" title="Recharger depuis GitHub">↻</button><button id="layout-toggle" class="icon-button layout-toggle" type="button" aria-label="Ajuster la disposition des widgets" title="Ajuster la disposition des widgets">⠿</button><button id="layout-reset" class="icon-button layout-reset hidden" type="button" aria-label="Réinitialiser la disposition" title="Réinitialiser la disposition">↺</button><button id="backup-button" class="icon-button hidden" aria-label="Sauvegarder ou restaurer" title="Sauvegarder ou restaurer">↗</button></div></div>
+        <div class="brand-row"><a class="brand" href="#top" aria-label="Rivoli, accueil"><img src="en-avant-logo.png" alt="" class="brand-logo"><span id="brand-name">Rivoli</span></a><span id="github-save-status" class="data-save-status" role="status" aria-label="Connexion GitHub…" title="Connexion GitHub…">⌛</span></div>
+        <a id="version-link" class="version-switch" href="./Points.html?lite=1" aria-label="Ouvrir Rivoli Lite" title="Ouvrir Rivoli Lite"><img class="version-paris" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Armoiries_de_la_ville_de_Paris_%281949%29.svg/250px-Armoiries_de_la_ville_de_Paris_%281949%29.svg.png" alt=""><img class="version-venice" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Flag_of_Republic_of_Venice_%281659-1675%29.svg/330px-Flag_of_Republic_of_Venice_%281659-1675%29.svg.png" alt=""></a>
+        <span class="today-points"><span>Relevé de situation</span><strong id="today-score">0</strong><small>pts</small></span>
+        <div class="topbar-tools"><button id="drive-import-button" class="data-transfer-button" type="button" aria-label="Données GitHub" title="Données GitHub">GitHub</button><button id="layout-toggle" class="icon-button layout-toggle" type="button" aria-label="Ajuster la disposition des widgets" title="Ajuster la disposition des widgets">⠿</button><button id="layout-reset" class="icon-button layout-reset hidden" type="button" aria-label="Réinitialiser la disposition" title="Réinitialiser la disposition">↺</button><button id="backup-button" class="icon-button hidden" aria-label="Sauvegarder ou restaurer" title="Sauvegarder ou restaurer">↗</button></div>
+        <script>if(document.documentElement.classList.contains('lite-mode')){document.getElementById('brand-name').textContent='Rivoli Lite';const link=document.getElementById('version-link');link.href='./Points.html?lite=0';link.title=link.ariaLabel='Ouvrir Rivoli';}</script>
       </header>
     </section>
     <nav class="rivoli-nav" aria-label="Rivoli">
@@ -136,7 +139,7 @@
   <dialog id="journal-goal-history-dialog" class="modal"><form method="dialog"><button class="modal-close" aria-label="Fermer">×</button></form><p class="eyebrow">OBJECTIFS · HISTORIQUE</p><h2>Objectifs réalisés</h2><p class="modal-copy">Chaque objectif atteint rapporte 3,5 points sur la semaine. Les cinq objectifs complétés ajoutent un bonus de 17,5 points.</p><div id="journal-goal-history" class="journal-goal-history"></div></dialog>
   <dialog id="routine-state-dialog" class="modal"><form method="dialog"><button class="modal-close" aria-label="Fermer">×</button></form><p class="eyebrow">SUIVI DE ROUTINE</p><h2 id="state-date-title">Choisir un état</h2><div id="routine-state-options" class="routine-state-options"></div><button id="cancel-state-choice" class="secondary-button" type="button">Annuler</button></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <dialog id="github-dialog" class="modal"><form method="dialog"><button class="modal-close" aria-label="Fermer">×</button></form><p class="eyebrow">DONNÉES PRIVÉES · GITHUB</p><h2>Connecter mes données</h2><p id="github-status" class="modal-copy" aria-live="polite">Colle un jeton GitHub limité au dépôt privé rivoli-data, permission Contents : lecture et écriture.</p><label class="edit-label">Jeton GitHub<input id="github-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label><div class="modal-actions"><button id="github-connect" class="primary-button" type="button">Charger mes données</button><button id="github-forget" class="secondary-button" type="button">Oublier le jeton</button></div><p class="modal-footnote">Le jeton reste sur cet appareil. Chaque modification enregistrée crée un commit dans ton dépôt privé.</p></dialog>
+  <dialog id="github-dialog" class="modal"><form method="dialog"><button class="modal-close" aria-label="Fermer">×</button></form><p class="eyebrow">DONNÉES PRIVÉES · GITHUB</p><h2>Connecter mes données</h2><p id="github-status" class="modal-copy" aria-live="polite">Colle un jeton GitHub limité au dépôt privé rivoli-data, permission Contents : lecture et écriture.</p><label class="edit-label">Jeton GitHub<input id="github-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label><div class="modal-actions"><button id="github-connect" class="primary-button" type="button">Charger mes données</button><button id="drive-export-button" class="secondary-button" type="button">Recharger depuis GitHub</button><button id="github-forget" class="secondary-button" type="button">Oublier le jeton</button></div><p class="modal-footnote">Le jeton reste sur cet appareil. Chaque modification enregistrée crée un commit dans ton dépôt privé. Icônes : <a href="https://commons.wikimedia.org/wiki/File:Flag_of_Republic_of_Venice_(1659-1675).svg">Facquis, drapeau de Venise, recadré (CC BY-SA 3.0)</a> ; <a href="https://commons.wikimedia.org/wiki/File:Armoiries_de_la_ville_de_Paris_(1949).svg">RaphaëlMignon, armoiries de Paris (CC BY 4.0)</a>.</p></dialog>
   <dialog id="rivoli-capture-dialog" class="modal rivoli-dialog">
     <form method="dialog"><button class="modal-close" aria-label="Fermer">×</button></form>
     <h2>Capturer</h2>
@@ -153,6 +156,6 @@
   </dialog>
   <script src="app.js?v=objectifs-1"></script>
   <script src="workspace.js?v=3"></script>
-  <script src="github-data.js?v=refonte-1"></script>
+  <script src="github-data.js?v=entete-1"></script>
 </body>
 </html>
