@@ -19,7 +19,7 @@
   <link rel="icon" href="en-avant-logo.png" type="image/png">
   <link rel="apple-touch-icon" href="en-avant-logo.png">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="sections.css?v=6">
+  <link rel="stylesheet" href="sections.css?v=7">
   <title>Rivoli</title>
 </head>
 <body>
@@ -35,14 +35,16 @@
         <div class="topbar-tools"><button id="drive-import-button" class="data-transfer-button" type="button" aria-label="Données GitHub" title="Données GitHub">GitHub</button><button id="layout-toggle" class="icon-button layout-toggle" type="button" aria-label="Ajuster la disposition des widgets" title="Ajuster la disposition des widgets">⠿</button><button id="layout-reset" class="icon-button layout-reset hidden" type="button" aria-label="Réinitialiser la disposition" title="Réinitialiser la disposition">↺</button><button id="backup-button" class="icon-button hidden" aria-label="Sauvegarder ou restaurer" title="Sauvegarder ou restaurer">↗</button></div>
         <script>if(document.documentElement.classList.contains('lite-mode')){document.getElementById('brand-name').textContent='Rivoli Lite';const link=document.getElementById('version-link');link.href='./Points.html?lite=0';link.title=link.ariaLabel='Ouvrir Rivoli';}</script>
       </header>
+      <nav class="rivoli-nav" aria-label="Rivoli">
+        <div class="rivoli-nav-tabs">
+          <a href="Points.html?lite=0" data-rivoli-page="today">Aujourd’hui</a>
+          <a href="Points.html?page=projets" data-rivoli-page="projets">Projets</a>
+          <a href="Compta.html">Compta</a>
+          <a href="Points.html?page=historique" data-rivoli-page="historique">Historique</a>
+        </div>
+        <button type="button" class="primary-button rivoli-capture" data-capture>Note</button>
+      </nav>
     </section>
-    <nav class="rivoli-nav" aria-label="Rivoli">
-      <a href="Points.html" data-rivoli-page="today">Aujourd’hui</a>
-      <a href="Points.html?page=projets" data-rivoli-page="projets">Projets</a>
-      <a href="Compta.html">Compta</a>
-      <a href="Points.html?page=historique" data-rivoli-page="historique">Historique</a>
-      <button type="button" class="primary-button rivoli-capture" data-capture>＋ Capturer</button>
-    </nav>
     <script>
       const activeRivoliPage = document.documentElement.classList.contains('rivoli-history') ? 'historique' : document.documentElement.classList.contains('rivoli-projects') ? 'projets' : 'today';
       document.querySelector('[data-rivoli-page='+activeRivoliPage+']').setAttribute('aria-current','page');

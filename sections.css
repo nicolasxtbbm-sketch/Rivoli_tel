@@ -119,3 +119,28 @@ html.lite-mode .cover-banner .today-points span, html.lite-mode .cover-banner .t
 @keyframes rivoli-wait { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) { .data-save-status[data-state=busy] { animation:none; } }
 @media(max-width:720px) { .cover-banner, html.lite-mode .cover-banner { height:155px; } .cover-banner .topbar, html.lite-mode .cover-banner .topbar { padding:8px 14px 10px!important; } }
+
+/* Navigation sur le tableau, sous le relevé et ses commandes. */
+.cover-banner, html.lite-mode .cover-banner { height:195px; }
+.cover-banner .topbar, html.lite-mode .cover-banner .topbar {
+  bottom:49px; grid-template-rows:auto auto; padding-bottom:7px!important;
+}
+.cover-banner .today-points, html.lite-mode .cover-banner .today-points { grid-column:1 / -1; grid-row:2; justify-self:center; }
+.cover-banner .topbar-tools, html.lite-mode .cover-banner .topbar-tools { grid-column:2; grid-row:2; justify-self:end; position:relative; }
+.cover-banner .rivoli-nav {
+  position:absolute; z-index:2; bottom:0; left:0; right:0; width:auto; margin:0;
+  padding:0 18px 8px; background:transparent; border-radius:0;
+  display:flex; flex-wrap:nowrap; align-items:center; gap:8px; color:white;
+}
+.rivoli-nav-tabs { display:flex; flex:1; min-width:0; align-items:center; overflow-x:auto; scrollbar-width:none; }
+.rivoli-nav-tabs::-webkit-scrollbar { display:none; }
+.cover-banner .rivoli-nav a { color:white; white-space:nowrap; text-shadow:0 1px 5px #10131c; padding:.45rem .65rem; }
+.cover-banner .rivoli-nav a[aria-current] { border-bottom:2px solid white; }
+.cover-banner .rivoli-nav .rivoli-capture { flex:none; margin-left:auto; background:#315bd6; color:white; }
+@media (max-width:720px) {
+  .cover-banner, html.lite-mode .cover-banner { height:180px; }
+  .cover-banner .rivoli-nav { padding-inline:10px; gap:4px; }
+  .cover-banner .rivoli-nav a { font-size:11px; padding:.4rem .38rem; }
+  .cover-banner .rivoli-nav .rivoli-capture { font-size:11px; padding:8px 10px; }
+  .cover-banner .today-points, html.lite-mode .cover-banner .today-points { justify-self:start; }
+}
