@@ -34,10 +34,14 @@ export function assemble(baseline, feeds, annotations) {
     if (accepted) claims.set(accepted.id, (claims.get(accepted.id) || 0) + 1);
     matching.set(row.id, { matches, accepted });
   }
+  const carried = new Map();
+  for (const [manualId, relation] of Object.entries(baseline.confirmed || {})) {
+    for (const id of relation.ids) carried.set(id, { manualId, note: relation.note, complete: relation.complete });
+  }
   const apply = row => {
     const annotation = annotations[row.id] || {};
     const label = annotation.label || row.note || row.reason || 'Opération bancaire';
-    return { ...row, annotation, label: label.length > 30 ? label.slice(0, 29).trimEnd() + '…' : label,
+    return { ...row, annotation, confirmed: carried.get(row.id), label: label.length > 30 ? label.slice(0, 29).trimEnd() + '…' : label,
       kind: annotation.kind || row.kind, category: annotation.category || row.category || '',
       comment: annotation.comment || row.note || '' };
   };
@@ -46,7 +50,7 @@ export function assemble(baseline, feeds, annotations) {
   for (const bankRow of bankRows) {
     const row = apply(bankRow);
     const { matches = [], accepted = null } = matching.get(row.id) || {};
-    if (row.annotation.historyId || (accepted && claims.get(accepted.id) === 1 && !row.annotation.keep)) continue;
+    if ((row.annotation.historyId && matches.some(match => match.id === row.annotation.historyId)) || (accepted && claims.get(accepted.id) === 1 && !row.annotation.keep)) continue;
     row.candidates = matches;
     row.overlap = row.date <= baseline.asOf || matches.length > 0;
     row.provisional = (row.status !== 'BOOK' || (row.overlap && !row.annotation.keep));
@@ -66,6 +70,7 @@ const day10 = date => {
 export function expectedPay(entries, rows, after) {
   const alreadyLinked = new Set(rows.filter(row => row.annotation.manualId && !row.provisional)
     .map(row => row.annotation.manualId));
+  for (const row of rows) if (row.confirmed?.complete) alreadyLinked.add(row.confirmed.manualId);
   const settled = new Set(rows.filter(row => row.annotation.payroll && !row.provisional)
     .map(row => row.annotation.payroll));
   const groups = new Map();

@@ -1,4 +1,4 @@
-import { accountNames, assemble, categories, dateOf, expectedPay, kinds, nextDay, sum, treasurySeries } from './compta-model.js?v=1';
+import { accountNames, assemble, categories, dateOf, expectedPay, kinds, nextDay, sum, treasurySeries } from './compta-model.js?v=2';
 
 const $ = selector => document.querySelector(selector);
 const currency = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
@@ -205,13 +205,28 @@ function personalView() {
 function observation(account, feed) {
   const balance = feed?.balance;
   if (!balance || !Number.isSafeInteger(balance.cents) || !/^\d{4}-\d{2}-\d{2}$/.test(balance.date)) return null;
-  return { ...balance, scope: account === 'REV-C' ? 'REV' : account, account, available: true };
+  return { ...balance, scope: account === 'REV-C' ? 'REV' : account, account, available: true, estimated: balance.type === 'XPCD' };
 }
 function treasuryView() {
   const base = bankBaseline.daily.at(-1);
   const plans = Object.entries(book.plans || {}).filter(([, plan]) => plan && plan.date > today)
     .map(([id, plan]) => ({...plan, id}));
   const scheduled = payroll.filter(group => !group.overdue).map(group => ({...group, label: group.employer}));
+  const projectedFixed = [];
+  for (const item of bankBaseline.fixed) {
+    const rule = book.budgets?.[item.name];
+    if (!rule?.day || !rule.debit) continue;
+    for (let month = 0; month < 3; month++) {
+      const date = new Date(today.slice(0,7) + '-01T12:00:00Z');
+      date.setUTCMonth(date.getUTCMonth() + month);
+      const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+      date.setUTCDate(Math.min(last, rule.day));
+      const day = date.toISOString().slice(0,10);
+      const booked = rows.some(row => row.fixed === item.name && !row.provisional &&
+        row.cents < 0 && row.date.startsWith(day.slice(0,7)));
+      if (day > today && !booked) projectedFixed.push({date:day, cents:-rule.debit, label:item.name});
+    }
+  }
   const actual = feeds.map(([account, feed]) => observation(account, feed)).filter(Boolean);
   // Revolut's live feed covers the current account. The historical line includes savings.
   const liveRevolut = actual.find(row => row.account === 'REV-C');
@@ -219,22 +234,26 @@ function treasuryView() {
   if (liveRevolut && Number.isSafeInteger(bankBaseline.balances?.revolutSavings)) {
     comparable.push({...liveRevolut, cents: liveRevolut.cents + bankBaseline.balances.revolutSavings, estimated: true});
   }
-  const points = treasurySeries(bankBaseline.daily, comparable, [...plans, ...scheduled], today, filters.scope);
+  const points = treasurySeries(bankBaseline.daily, comparable, [...plans, ...scheduled, ...projectedFixed], today, filters.scope);
   const projected = points.filter(point => point.forecast);
   const low = projected.reduce((best, point) => !best || point.cents < best.cents ? point : best, null);
   const options = [['total','Total bancaire'],['LBP','La Banque Postale'],['REV','Revolut consolidé']]
     .map(([key, name]) => option(key, name, filters.scope)).join('');
+  const recent = comparable.length === 2 && comparable[0].date === comparable[1].date && comparable[0].date >= base[0]
+    ? {label:'Total consolidé estimé', cents:sum(comparable), date:comparable[0].date} : null;
   const cards = [
-    { label:'Total consolidé contrôlé', date:base[0], cents:base[3] },
+    recent, { label:'Total consolidé contrôlé', date:base[0], cents:base[3] },
     { label:'La Banque Postale', ...(actual.find(row => row.account === 'LBP') || {date:base[0],cents:base[1]}) },
     { label:'Revolut courant', ...(liveRevolut || {date:base[0],cents:bankBaseline.balances?.revolutCurrent}) },
     { label:'Revolut épargne', date:base[0], cents:bankBaseline.balances?.revolutSavings },
-  ].filter(card => Number.isSafeInteger(card.cents)).map(card =>
+  ].filter(card => Number.isSafeInteger(card?.cents)).map(card =>
     '<article><small>' + escape(card.label) + '</small><strong>' + euros(card.cents) + '</strong><small>' +
-    escape(dateLabel(card.date)) + (card.available ? ' · disponible' : '') + '</small></article>').join('');
+    escape(dateLabel(card.date)) + (card.estimated ? ' · estimé par la banque' : card.available ? ' · disponible' : '') + '</small></article>').join('');
   const expected = payroll.map(group => '<tr><td>' + escape(group.employer) + ' · ' + escape(group.month) +
     '</td><td>' + escape(dateLabel(group.date)) + '</td><td>' + euros(group.cents) +
     (group.overdue ? ' <small>à vérifier</small>' : '') + '</td></tr>');
+  const fixedDates = projectedFixed.map(plan => '<tr><td>' + escape(plan.label) + ' <small>fixe</small></td><td>' +
+    escape(dateLabel(plan.date)) + '</td><td>' + euros(plan.cents) + '</td></tr>');
   const manual = plans.map(plan => '<tr><td><button type="button" class="link-button" data-plan="' +
     escape(plan.id) + '">' + escape(plan.label) + '</button></td><td>' + escape(dateLabel(plan.date)) + '</td><td>' +
     euros(plan.cents) + '</td></tr>');
@@ -251,8 +270,8 @@ function treasuryView() {
     (stale ? '<p class="muted">Projection à partir du total consolidé contrôlé le ' + escape(dateLabel(base[0])) +
       '. Elle couvre les échéances affichées ci-dessous.</p>' : '') + '</section>' +
     '<section class="panel">' + head('Échéances', '<button type="button" data-plan="">Ajouter une échéance</button>') +
-    (expected.length || manual.length ? '<table class="table"><thead><tr><th>Origine</th><th>Date</th><th>Montant</th></tr></thead><tbody>' +
-      [...expected, ...manual].join('') + '</tbody></table>' : '<p class="muted">Aucune échéance renseignée.</p>') + '</section>';
+    (expected.length || manual.length || fixedDates.length ? '<table class="table"><thead><tr><th>Origine</th><th>Date</th><th>Montant</th></tr></thead><tbody>' +
+      [...expected, ...manual, ...fixedDates].join('') + '</tbody></table>' : '<p class="muted">Aucune échéance renseignée.</p>') + '</section>';
   drawChart(points);
 }
 function drawChart(points) {
@@ -356,11 +375,21 @@ function openBudget(name) {
   const dialog = $('#detail');
   $('#detail-content').innerHTML = detailHeader(name) + '<form class="edit"><label>Budget mensuel en euros' +
     '<input name="amount" required inputmode="decimal" value="' + ((previous?.cents ?? item.cents) / 100) +
+    '"></label><label>Jour du débit mensuel, si régulier<input name="day" type="number" min="1" max="31" value="' +
+    (previous?.day || '') + '"></label><label>Montant réel de l’échéance en euros<input name="debit" inputmode="decimal" value="' +
+    ((previous?.debit ?? item.debit ?? previous?.cents ?? item.cents) / 100) +
     '"></label><output role="status"></output><button type="submit" class="primary">Enregistrer</button></form>';
   const form = dialog.querySelector('.edit');
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const cents = asMoney(new FormData(form).get('amount'));
+    const values = new FormData(form);
+    const cents = asMoney(values.get('amount'));
+    const day = Number(values.get('day')) || null;
+    const debit = asMoney(values.get('debit'));
+    if (day && (!Number.isSafeInteger(day) || day < 1 || day > 31 || !Number.isSafeInteger(debit) || debit <= 0)) {
+      form.querySelector('output').textContent = 'Renseigne un jour de 1 à 31 et un débit positif.';
+      return;
+    }
     if (!Number.isSafeInteger(cents) || cents < 0) {
       form.querySelector('output').textContent = 'Saisis un montant positif ou nul.';
       return;
@@ -368,7 +397,7 @@ function openBudget(name) {
     const button = form.querySelector('button');
     button.disabled = true;
     try {
-      await saveChange('budgets', name, {cents}, previous);
+      await saveChange('budgets', name, {cents, day, debit: Number.isSafeInteger(debit) ? debit : null}, previous);
       dialog.close(); refresh();
     } catch (error) {
       form.querySelector('output').textContent = error.message;
@@ -418,14 +447,17 @@ function openRow(row) {
     option(candidate.id, dateLabel(candidate.date) + ' · ' + (candidate.note || candidate.reason), annotation.historyId)).join('');
   const affordable = thunes.filter(entry => typeof entry.id === 'string' &&
     (entry.type === 'expense') === (row.cents < 0) && Math.abs(Date.parse(entry.date) - Date.parse(row.date)) <= 7 * 86400000);
-  const alreadyLinked = new Set(rows.filter(other => other.id !== row.id).map(other => other.annotation.manualId).filter(Boolean));
-  const manualOptions = affordable.filter(entry => !alreadyLinked.has(entry.id)).map(entry =>
+  const confirmedManually = row.confirmed?.manualId ? thunes.find(entry => entry.id === row.confirmed.manualId) : null;
+  const priorMatch = row.confirmed ? '<p><strong>Rapprochement confirmé</strong><br>' +
+    (confirmedManually ? escape(confirmedManually.reason) + ' · ' + euros(Math.round(confirmedManually.amount * 100)) + ' déclaré<br>' : '') +
+    escape(row.confirmed.note) + '</p>' : '';
+  const manualOptions = affordable.map(entry =>
     option(entry.id, dateLabel(entry.date) + ' · ' + entry.reason + ' · ' + euros(Math.round(entry.amount * 100)), annotation.manualId)).join('');
   const payOptions = row.cents > 0 ? payroll.map(group =>
     option(group.id, group.employer + ' · ' + group.month + ' · ' + euros(group.cents) + ' prévus', annotation.payroll)).join('') : '';
   const dialog = $('#detail');
   $('#detail-content').innerHTML = detailHeader(row.label) + '<p>' + amount(row.cents) + ' · ' + escape(dateLabel(row.date)) +
-    ' · ' + escape(accountNames[row.account] || row.account) + '</p><details class="raw-label"><summary>Libellé bancaire</summary><p>' + escape(row.reason) + '</p></details>' +
+    ' · ' + escape(accountNames[row.account] || row.account) + '</p>' + priorMatch + '<details class="raw-label"><summary>Libellé bancaire</summary><p>' + escape(row.reason) + '</p></details>' +
     '<form class="edit"><label>Libellé court<input name="label" maxlength="30" value="' + escape(annotation.label || row.label) +
     '"></label><label>Nature<select name="kind">' + Object.entries(kinds).map(([key,name]) => option(key,name,row.kind)).join('') +
     '</select></label><label>Catégorie<select name="category">' + option('', 'Sans catégorie', row.category) +
@@ -436,7 +468,9 @@ function openRow(row) {
     (row.overlap && row.status === 'BOOK' ? '<label><span><input type="checkbox" name="keep"' +
       (annotation.keep ? ' checked' : '') + '> Garder comme opération distincte</span></label>' : '') +
     (manualOptions && row.status !== 'PDNG' ? '<label>Lier à une saisie Thunes<select name="manualId">' +
-      option('', 'Aucune', annotation.manualId) + manualOptions + '</select></label>' : '') +
+      option('', 'Aucune', annotation.manualId) + manualOptions +
+      '</select></label><label>Montant affecté, si partiel<input name="allocation" inputmode="decimal" value="' +
+      (annotation.allocation ? annotation.allocation / 100 : '') + '"></label>' : '') +
     (payOptions && row.status !== 'PDNG' ? '<label>Solder une paie prévue<select name="payroll">' +
       option('', 'Aucune', annotation.payroll) + payOptions + '</select></label>' : '') +
     '<output role="status"></output><button type="submit" class="primary">Enregistrer</button></form>';
@@ -446,6 +480,15 @@ function openRow(row) {
     const values = new FormData(form);
     const next = { ...annotation };
     for (const [name,value] of values) next[name] = typeof value === 'string' ? value.trim() : value;
+    if (values.has('allocation')) {
+      const allocation = values.get('allocation').trim();
+      const allocated = allocation ? asMoney(allocation) : Math.abs(row.cents);
+      if (next.manualId && (!Number.isSafeInteger(allocated) || allocated <= 0 || allocated > Math.abs(row.cents))) {
+        form.querySelector('output').textContent = 'Le montant affecté doit être compris dans le débit ou le crédit de cette ligne.';
+        return;
+      }
+      next.allocation = next.manualId ? allocated : null;
+    }
     if (form.elements.keep) next.keep = values.has('keep') && !next.historyId;
     if (next.manualId && next.payroll) {
       form.querySelector('output').textContent = 'Choisis une saisie Thunes ou une paie complète.';

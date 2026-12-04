@@ -24,3 +24,8 @@ html:not(.rivoli-history) .bottom-dashboard-row { display: none !important; }
 .rivoli-history #widget-history, .rivoli-history #widget-graveyard { display: block !important; margin-block: 1rem; }
 .rivoli-history #log-list { max-height: none; overflow: visible; }
 .rivoli-history #widget-layout-button { display: none; }
+
+.rivoli-history main { display: flex; flex-direction: column; }
+.rivoli-history .bottom-dashboard-row { order: 0; }
+.rivoli-history .dashboard-grid { order: 1; }
+.rivoli-history footer { order: 2; }
