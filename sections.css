@@ -84,7 +84,7 @@ html:not(.rivoli-history) .journal-goals { display: none !important; }
 .task-title-link {
   display: block; min-width: 0; max-width: 100%; padding: 0;
   border: 0; background: transparent; color: inherit; text-align: left;
-  font: inherit; font-weight: 700; cursor: pointer; overflow-wrap: anywhere;
+  font-family: inherit; cursor: pointer; overflow-wrap: anywhere;
 }
 .task-title-link:hover, .task-title-link:focus-visible { text-decoration: underline; }
 .task-comment-field { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
@@ -94,3 +94,6 @@ html:not(.rivoli-history) .journal-goals { display: none !important; }
 .task-detail-meta dt { color: #52635b; }
 .task-detail-meta dd { margin: .2rem 0 0; font-weight: 700; }
 #task-detail-title { overflow-wrap: anywhere; padding-inline-end: 1.5rem; }
+
+.graveyard-row .task-title-link { font-size: 10px; font-weight: 700; }
+.rivoli-workspace .task-title-link { font-size: inherit; font-weight: 700; }
