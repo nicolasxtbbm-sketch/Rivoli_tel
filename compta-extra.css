@@ -1,0 +1,8 @@
+.month-nav { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin:.5rem 0 1rem; text-align:center }
+.month-nav button { min-width:44px; min-height:44px }
+.ledger { width:100%; table-layout:fixed; border-collapse:collapse; font-size:.9rem }
+.ledger th,.ledger td { text-align:left; overflow-wrap:anywhere; vertical-align:top; padding:.55rem .3rem; border-bottom:1px solid #ddd }
+.ledger th:first-child { width:22% }
+.ledger button { text-align:left; max-width:100%; overflow-wrap:anywhere }
+.ledger small { display:block }
+.review-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin:.65rem 0 }
