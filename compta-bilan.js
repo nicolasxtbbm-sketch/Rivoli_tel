@@ -1,4 +1,4 @@
-import { accountNames, assemble, categories, dateOf, expectedPay, estimateBalance, kinds, manualMovements, nextDay, normalize, proposeRows, sum, treasurySeries } from './compta-model-bilan.js?v=1';
+import { accountNames, assemble, categories, dateOf, expectedPay, estimateBalance, kinds, manualMovements, nextDay, normalize, proposeRows, sum, treasurySeries } from './compta-model-bilan.js?v=2';
 
 const $ = selector => document.querySelector(selector);
 const currency = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
@@ -555,6 +555,10 @@ async function validateSuggestion(button) {
   const row = review.find(item => item.id === id);
   if (!pick || !row || row.status !== 'BOOK') return;
   const {basis, ...decision} = pick;
+  if (decision.manualId && manualRows.some(entry => entry.id === decision.manualId && entry.linked.length)) {
+    setStatus('Cette saisie Thunes a déjà été rapprochée. Ouvre la ligne pour la modifier.');
+    return;
+  }
   const original = book.entries?.[id];
   button.disabled = true;
   try {
@@ -570,8 +574,14 @@ async function askCodex(button) {
   if (preview) { setStatus('L’appel à Codex est disponible avec le dépôt privé connecté.'); return; }
   button.disabled = true;
   const id = crypto.randomUUID();
-  const payload = candidates.map((row,index) => ({ index, date:row.date, cents:row.cents, label:row.label,
-    raw:String(row.reason || '').replace(/[A-Z]{2}\d{2}[A-Z0-9 ]{12,30}/g,'').replace(/\d{6,}/g,'').slice(0,100) }));
+  const manualCandidates = candidates.map(row => manualRows.filter(entry => !entry.cash && !entry.linked.length &&
+    entry.cents === row.cents && (!entry.account || entry.account === row.account) &&
+    Math.abs(Date.parse(entry.date) - Date.parse(row.date)) <= 7 * 86400000).slice(0,8));
+  const redact = text => String(text || '').replace(/[A-Z]{2}\d{2}[A-Z0-9 ]{12,30}/gi,'')
+    .replace(/\d{6,}/g,'').slice(0,100);
+  const payload = candidates.map((row,index) => ({ index, date:row.date, cents:row.cents, label:redact(row.label),
+    raw:redact(row.reason), manual:manualCandidates[index].map((entry,match) =>
+      ({match,date:entry.date,label:redact(entry.reason)})) }));
   setStatus('Codex prépare les propositions…');
   try {
     const response = await api('/actions/workflows/compta-codex.yml/dispatches',{
@@ -590,8 +600,15 @@ async function askCodex(button) {
           if (!row || !['personal','fixed','income','exception'].includes(proposal.kind) ||
             typeof proposal.label !== 'string' || typeof proposal.basis !== 'string' ||
             (proposal.category && !categories.includes(proposal.category))) continue;
-          picks[row.id] = {kind:proposal.kind,category:proposal.category || '',label:proposal.label.slice(0,30),
+          const manual = manualCandidates[proposal.index]?.[proposal.manual];
+          picks[row.id] = { ...(manual ? {manualId:manual.id, allocation:Math.abs(row.cents)} : {}), kind:proposal.kind,category:proposal.category || '',label:proposal.label.slice(0,30),
             basis:'Codex · ' + proposal.basis.slice(0,160)};
+        }
+        const conflicts = new Map();
+        for (const pick of Object.values(picks)) if (pick.manualId) conflicts.set(pick.manualId,(conflicts.get(pick.manualId) || 0) + 1);
+        for (const pick of Object.values(picks)) if (conflicts.get(pick.manualId) > 1) {
+          delete pick.manualId;
+          delete pick.allocation;
         }
         codexSuggestions = {...codexSuggestions,...picks};
         setStatus(Object.keys(picks).length + ' proposition(s) à valider.');
