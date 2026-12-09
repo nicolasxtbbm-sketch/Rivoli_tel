@@ -42,7 +42,7 @@ export function assemble(baseline, feeds, annotations) {
     const annotation = annotations[row.id] || {};
     const label = annotation.label || row.note || row.reason || 'Opération bancaire';
     return { ...row, annotation, confirmed: carried.get(row.id), label: label.length > 30 ? label.slice(0, 29).trimEnd() + '…' : label,
-      kind: annotation.kind || row.kind, category: annotation.category || row.category || '',
+      kind: annotation.kind || row.kind, fixed: annotation.fixed || row.fixed, category: annotation.category || row.category || '',
       comment: annotation.comment || row.note || '' };
   };
   const rows = historical.map(apply);
@@ -154,7 +154,7 @@ export function estimateBalance(account, date, observations, movements) {
 }
 
 export function proposeRows(review, rows, manual, payroll, categories) {
-  const key = row => normalize(row.reason).replace(/^(paiement |carte |cb |prelevement |virement (?:de |a )?)+/, '')
+  const key = row => normalize(row.reason).replace(/^(paiement |carte |cb |prelevement (?:de )?|virement (?:de |a )?)+/, '')
     .replace(/\b\d+\b/g, '').replace(/\s+/g, ' ').trim();
   const resolved = rows.filter(row => !row.provisional && ['personal','fixed','income','exception'].includes(row.kind));
   const picks = {};
@@ -175,12 +175,21 @@ export function proposeRows(review, rows, manual, payroll, categories) {
       picks[row.id] = {kind:'income', label:pays[0].employer.slice(0,30), payroll:pays[0].id, basis:'Employeur, montant et date de paie'};
     } else if (known || linked) {
       picks[row.id] = {kind:known?.kind || (row.cents < 0 ? 'personal' : 'income'),
-        category:known?.category || '', label:(known?.label || linked.reason).slice(0,30),
+        category:known?.category || '', ...(known?.fixed ? {fixed:known.fixed} : {}), label:(known?.label || linked.reason).slice(0,30),
         ...(linked ? {manualId:linked.id, allocation:Math.abs(row.cents)} : {}),
         basis:[known && ('Libellé déjà classé · ' + common.length + ' précédent(s)'), linked && 'Saisie Thunes correspondante'].filter(Boolean).join(' · ')};
     } else {
-      const match = [['Restaurants',/\b(restaurant|boulangerie|pizzeria|brasserie)\b/], ['Courses',/\b(lidl|aldi|carrefour|monoprix)\b/],
-        ['Transports',/\b(ratp|sncf|transilien|navigo)\b/], ['Santé',/\b(pharmacie|imagerie|laboratoire)\b/],
+      const raw = normalize(row.reason);
+      const recurring = [['Mutuelle Ociane', /^ociane$/], ['Assurance Castres', /^matmut rouen\b/],
+        ['Assurance prêt', /^sas multi impact\b/], ['Echéance prêt', /^lbp credit immo\b/],
+        ['SFR box', /\b1qy3f0otf\b/], ['SFR mobile', /\bn7k62v\b/]].find(
+        ([,pattern]) => row.cents < 0 && (pattern.test(merchant) || pattern.test(raw)));
+      if (recurring) {
+        picks[row.id] = {kind:'fixed', category:'Fixe', fixed:recurring[0], label:recurring[0], basis:'Organisme récurrent identifié'};
+        continue;
+      }
+      const match = [['Restaurants',/\b(restaurant|boulangerie|pizzeria|brasserie|soul kitchen)\b/], ['Courses',/\b(lidl|aldi|carrefour|monoprix|crf mkt)\b/],
+        ['Transports',/\b(ratp|sncf|transilien|navigo|bolt eu)\b/], ['Santé',/\b(pharmacie|imagerie|laboratoire)\b/],
         ['Équipement',/\b(amazon|irobot)\b/]].find(([name, pattern]) => row.cents < 0 && categories.includes(name) && pattern.test(merchant));
       if (match) picks[row.id] = {kind:match[0] === 'Santé' ? 'exception' : 'personal', category:match[0], label:row.label, basis:'Commerçant ou service reconnu'};
     }
